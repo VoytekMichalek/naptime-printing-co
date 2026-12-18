@@ -101,7 +101,14 @@ try {
     "System must match the image build identity",
   );
   const before = docker(["logs", app]);
-  await fetch(url + "/readyz");
+  const ready = await fetch(url + "/readyz");
+  assert(
+    ready.ok &&
+      ready.headers.get("cache-control") === "no-store" &&
+      ready.headers.get("x-release-tag") === baked.tag &&
+      ready.headers.get("x-build-commit") === baked.commit,
+    "Readiness must identify the deployed image without caching",
+  );
   await fetch(url + "/api/admin/orders");
   await fetch(url + "/api/public/products/no-such-product");
   assert(

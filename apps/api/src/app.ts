@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { config, storefront } from "./lib/config.js";
+import { buildInfo } from "./lib/metadata.js";
 import { prisma } from "./lib/db.js";
 import { errorHandler, HttpError } from "./lib/errors.js";
 import { authHandler } from "./modules/access/auth.js";
@@ -63,9 +64,14 @@ app.use((req, res, next) => {
 });
 app.get("/healthz", (_req, res) => res.json({ status: "ok" }));
 app.get("/readyz", async (_req, res) => {
+  res.set("Cache-Control", "no-store");
   try {
     await prisma.$queryRaw`SELECT 1`;
     await checkStorage();
+    if (buildInfo.tag && buildInfo.commit) {
+      res.set("X-Release-Tag", buildInfo.tag);
+      res.set("X-Build-Commit", buildInfo.commit);
+    }
     res.json({ status: "ready" });
   } catch {
     res.status(503).json({ status: "not ready" });

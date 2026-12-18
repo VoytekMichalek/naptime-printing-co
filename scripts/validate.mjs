@@ -5,6 +5,7 @@ const run = (command, args, env = process.env) =>
   execFileSync(command, args, { stdio: "inherit", env });
 run("pnpm", ["ci:prepare"]);
 run("pnpm", ["guardrails"]);
+run("node", ["--test", "scripts/deploy-dokploy.test.mjs"]);
 run("pnpm", ["lint"]);
 run("pnpm", ["typecheck"]);
 run("pnpm", ["audit", "--audit-level", "high"]);

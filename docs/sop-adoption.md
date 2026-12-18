@@ -25,3 +25,7 @@ Current main retrieved through the installed read-only helper at 2026-12-18T00:3
 ## Initial CRM release
 
 The read-only helper retrieved main at 2026-12-18T01:50:00.554Z for v0.0.1. Its revision b26c3b14c98aa17a2b929d1f211e8d11cbb0440b matches the adopted snapshot and remains fixed for this release.
+
+## Production deployment exception
+
+On 18 December 2026 the owner explicitly requested automatic deployment to personal Dokploy after GitHub release publication. The helper confirmed the same adopted revision at 2026-12-18T02:51:08.100Z. This exception replaces the manual-only deployment policy for the private CRM release workflow. The public site is excluded. Main pushes and pull requests remain CI-only. The workflow may also redeploy the latest verified release by manual dispatch from main.

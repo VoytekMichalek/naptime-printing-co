@@ -1,6 +1,10 @@
 import { execFileSync } from "node:child_process";
 const repo = process.env.GITHUB_REPOSITORY,
-  sha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  sha =
+    process.argv[2] ??
+    execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+if (!/^[0-9a-f]{40}$/.test(sha))
+  throw new Error("Expected a full release commit");
 if (!repo || !process.env.GH_TOKEN)
   throw new Error("GitHub release evidence context is missing");
 const result = JSON.parse(

@@ -1,5 +1,6 @@
 name: Release
 on:
+  workflow_dispatch:
   push:
     tags: ["v*.*.*"]
 permissions:
@@ -11,6 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     environment: release
     timeout-minutes: 45
@@ -73,3 +75,80 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - if: always()
         run: docker compose -f compose.local.yml down
+
+  deploy:
+    name: Deploy released CRM to Dokploy
+    needs: release
+    if: >-
+      ${{ !cancelled() && (needs.release.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: release
+      url: https://naptime.michalek.app
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    concurrency:
+      group: naptime-crm-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.22.2
+      - name: Select the latest published stable release with passing main CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "Refusing to replace a newer release."
+            exit 1
+          fi
+          commit=$(git rev-parse --verify "refs/tags/$tag^{commit}")
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            test "$commit" = "$(git rev-parse HEAD)"
+          fi
+          node scripts/release-evidence.mjs "$commit"
+          {
+            echo "RELEASE_TAG=$tag"
+            echo "BUILD_COMMIT=$commit"
+            echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-api"
+          } >> "$GITHUB_ENV"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify the published image without running or rebuilding it
+        run: |
+          set -euo pipefail
+          docker pull "$IMAGE:$RELEASE_TAG"
+          id=$(docker create "$IMAGE:$RELEASE_TAG")
+          trap 'docker rm "$id" >/dev/null' EXIT
+          docker cp "$id:/app/build-info.json" image-build.json
+          docker cp "$id:/app/apps/web/dist/index.html" image-index.html
+      - name: Check the image identity and deployment configuration
+        env:
+          DOKPLOY_DEPLOY_WEBHOOK: ${{ secrets.DOKPLOY_DEPLOY_WEBHOOK }}
+        run: node scripts/deploy-dokploy.mjs --check
+      - name: Promote the verified API image only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$RELEASE_TAG" = "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')"
+          docker tag "$IMAGE:$RELEASE_TAG" "$IMAGE:production"
+          docker push "$IMAGE:production"
+      - name: Trigger Dokploy and verify the public release
+        env:
+          DOKPLOY_DEPLOY_WEBHOOK: ${{ secrets.DOKPLOY_DEPLOY_WEBHOOK }}
+        run: node scripts/deploy-dokploy.mjs

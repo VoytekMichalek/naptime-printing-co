@@ -42,3 +42,7 @@ The client computes comparisons, live outstanding balances and production queues
 ## Responsive layout
 
 The private shell centres the workspace at a maximum width of 1260 CSS pixels. The shared page heading groups search or period filters with the primary actions. Container queries rearrange these controls for the available content width, accounting for the sidebar. Reports use the same column boundaries for the chart, breakdown and lower sections. Customer profiles keep contact information and balances above order history and activity, with one reading column on phones. The new and edit order forms share a narrower reading width.
+
+## Production releases
+
+The [release workflow](../.github/workflows/release.yml) promotes a published CRM image to the production tag in GHCR. One application-specific webhook tells Dokploy to pull that image. PostgreSQL and private R2 storage persist across releases. The HTTPS readiness endpoint checks both services before returning the release tag and build commit in response headers. GitHub checks that identity before reporting a successful rollout. See [deployment and recovery](deployment.md).
