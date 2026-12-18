@@ -12,6 +12,12 @@ All checks used disposable fixtures. No production passkey or setup token was us
 - All five [security cases](../tests/security.integration.test.ts) passed with `pnpm exec vitest run tests/security.integration.test.ts` on the isolated database. The API fixture includes regression coverage for the optional storefront.
 - [Image checks](../scripts/smoke-api-image.mjs) passed with `API_IMAGE=naptime-api:preflight-5eb5d80 pnpm smoke:api` after building [Dockerfile.api](../Dockerfile.api) with the candidate commit. Fresh PostgreSQL and MinIO instances ran on a disposable network. A clean database had six products and no customers or orders.
 
+### Recheck after container changes
+
+On 18 December 2026, revision `9d918a498545fa6ca9ddf3d26bd05ef68edf57fd` moved both runtimes to Alpine with the pinned Node binary. Application sources, migrations and dependencies were unchanged. The intervening browser test edits locate the Orders link by its accessible name. All six selected order and enquiry cases passed on desktop, mobile and WebKit.
+
+Rebuilt each Dockerfile with the new commit. R02 and R14–R19 were rechecked with `API_IMAGE=naptime-api:preflight-9d918a4 pnpm smoke:api`, `SITE_IMAGE=naptime-site:preflight-9d918a4 pnpm smoke:site` and inspection of the service inputs and entrypoints. Both passed. Local Trivy scans of the two exported images reported zero HIGH or CRITICAL findings. GitHub verifies the final commit separately.
+
 ## Results
 
 | ID | Check | Result | Observed evidence |
