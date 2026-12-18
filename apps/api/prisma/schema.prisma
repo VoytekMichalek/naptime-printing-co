@@ -1,0 +1,262 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+model User {
+  id String @id
+  name String
+  email String @unique
+  emailVerified Boolean @default(false)
+  image String?
+  role String @default("member")
+  state String @default("invited")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  sessions Session[]
+  authAccounts AuthAccount[]
+  passkeys Passkey[]
+  grants RegistrationGrant[]
+}
+model Session {
+  id String @id
+  expiresAt DateTime
+  token String @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId String
+  user User @relation(fields:[userId], references:[id],onDelete:Cascade)
+  @@index([userId])
+}
+model AuthAccount {
+  id String @id
+  accountId String
+  providerId String
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  accessToken String?
+  refreshToken String?
+  idToken String?
+  accessTokenExpiresAt DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope String?
+  password String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([userId])
+}
+model Verification {
+  id String @id
+  identifier String
+  value String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([identifier])
+}
+model Passkey {
+  id String @id
+  name String?
+  publicKey String
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  credentialID String @unique
+  counter Int
+  deviceType String
+  backedUp Boolean
+  transports String?
+  createdAt DateTime @default(now())
+  aaguid String?
+  @@index([userId])
+}
+model Setup {
+  id Int @id @default(1)
+  completedAt DateTime?
+}
+model RegistrationGrant {
+  id String @id @default(uuid())
+  tokenHash String @unique
+  userId String
+  user User @relation(fields:[userId],references:[id])
+  kind String
+  expiresAt DateTime
+  usedAt DateTime?
+  revokedAt DateTime?
+}
+model AuditEvent {
+  id String @id @default(uuid())
+  actorId String
+  action String
+  subjectId String
+  createdAt DateTime @default(now())
+}
+model Product {
+  id String @id @default(uuid())
+  name String
+  slug String @unique
+  category String
+  description String @default("")
+  personalisation String @default("")
+  turnaround String @default("")
+  priceMode String @default("quote")
+  priceCents Int?
+  availability String @default("Made to order")
+  status String @default("draft")
+  sortOrder Int @default(0)
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  assets Asset[]
+  enquiries Enquiry[]
+  items OrderItem[]
+  @@index([status,sortOrder])
+}
+model Customer {
+  id String @id @default(uuid())
+  name String
+  email String? @unique
+  socialContact String @default("")
+  phone String @default("")
+  notes String @default("")
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders Order[]
+}
+model Enquiry {
+  id String @id @default(uuid())
+  number Int @unique @default(autoincrement())
+  submissionId String @unique
+  payloadHash String
+  name String
+  email String
+  socialContact String @default("")
+  productId String?
+  product Product? @relation(fields:[productId],references:[id])
+  quantity Int
+  message String
+  preferredDate String?
+  fulfilment String
+  status String @default("New")
+  readAt DateTime?
+  notes String @default("")
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  order Order?
+}
+model Order {
+  id String @id @default(uuid())
+  number Int @unique @default(autoincrement())
+  customerId String
+  customer Customer @relation(fields:[customerId],references:[id])
+  enquiryId String? @unique
+  enquiry Enquiry? @relation(fields:[enquiryId],references:[id])
+  source String
+  conversationUrl String @default("")
+  dueDate String?
+  notes String @default("")
+  stage String @default("Design")
+  postageCents Int @default(0)
+  fulfilment String
+  address String @default("")
+  tracking String @default("")
+  fulfilmentDate String?
+  approvedAssetId String?
+  approvedAt String?
+  approvalNote String @default("")
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  items OrderItem[]
+  payments Payment[]
+  assets Asset[]
+  activities Activity[]
+  @@index([stage,dueDate])
+}
+model OrderItem {
+  id String @id @default(uuid())
+  orderId String
+  order Order @relation(fields:[orderId],references:[id],onDelete:Cascade)
+  productId String?
+  product Product? @relation(fields:[productId],references:[id])
+  description String
+  personalisation String @default("")
+  quantity Int
+  unitPriceCents Int
+  requiresVinyl Boolean @default(false)
+  position Int
+  assets Asset[]
+}
+model Payment {
+  id String @id @default(uuid())
+  submissionId String @unique
+  orderId String
+  order Order @relation(fields:[orderId],references:[id])
+  kind String
+  amountCents Int
+  date String
+  note String @default("")
+  reversesId String? @unique
+  actorId String
+  createdAt DateTime @default(now())
+}
+model Asset {
+  id String @id @default(uuid())
+  orderId String?
+  order Order? @relation(fields:[orderId],references:[id])
+  orderItemId String?
+  orderItem OrderItem? @relation(fields:[orderItemId],references:[id])
+  productId String?
+  product Product? @relation(fields:[productId],references:[id])
+  originalName String
+  storageKey String @unique
+  previewKey String?
+  contentType String
+  size Int
+  category String
+  groupId String
+  version Int @default(1)
+  alt String @default("")
+  sortOrder Int @default(0)
+  actorId String
+  createdAt DateTime @default(now())
+  @@unique([groupId,version])
+  @@index([orderId,category])
+}
+model Activity {
+  id String @id @default(uuid())
+  orderId String
+  order Order @relation(fields:[orderId],references:[id])
+  actorId String
+  action String
+  detail String
+  createdAt DateTime @default(now())
+}
+model Publication {
+  id Int @id @default(1)
+  revision Int @default(1)
+  syncedRevision Int @default(0)
+  lastError String?
+  updatedAt DateTime @updatedAt
+}
+
+model SupplyOrder {
+  id String @id @default(uuid())
+  submissionId String @unique
+  supplier String
+  description String
+  reference String @default("")
+  totalCents Int
+  orderedOn String
+  paidOn String?
+  status String
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([orderedOn])
+}

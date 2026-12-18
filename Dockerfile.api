@@ -1,0 +1,31 @@
+FROM node:24.22.2-bookworm-slim AS build
+RUN corepack enable && corepack prepare pnpm@11.1.3 --activate
+WORKDIR /app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY apps/api/package.json ./apps/api/package.json
+COPY apps/site/package.json ./apps/site/package.json
+COPY apps/web/package.json ./apps/web/package.json
+COPY packages/shared/package.json ./packages/shared/package.json
+RUN pnpm install --frozen-lockfile
+COPY . .
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && pnpm ci:prepare && pnpm --filter @naptime/api build && pnpm --filter @naptime/web build
+ARG RELEASE_VERSION=0.0.1
+ARG RELEASE_TAG=unreleased
+ARG GIT_SHA=uncommitted
+ARG BUILD_TIME
+RUN RELEASE_VERSION=$RELEASE_VERSION RELEASE_TAG=$RELEASE_TAG GIT_SHA=$GIT_SHA BUILD_TIME=${BUILD_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ)} node scripts/build-metadata.mjs
+RUN pnpm --filter @naptime/api deploy --legacy --prod /runtime/apps/api
+RUN cd /runtime/apps/api && node node_modules/prisma/build/index.js generate --schema prisma/schema.prisma
+FROM node:24.22.2-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build --chown=node:node /runtime/apps/api ./apps/api
+COPY --from=build --chown=node:node /app/apps/web/dist ./apps/web/dist
+COPY --from=build --chown=node:node /app/docs/user-guide ./docs/user-guide
+COPY --from=build --chown=node:node /app/build-info.json ./build-info.json
+COPY --chown=node:node docker/api-start.mjs ./docker/api-start.mjs
+USER node
+EXPOSE 4017
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s CMD node -e "fetch('http://127.0.0.1:4017/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+ENTRYPOINT ["node", "docker/api-start.mjs"]

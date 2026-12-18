@@ -1,0 +1,280 @@
+@import "./layout.css";
+.reports {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.report-tabs,
+.trend-mode {
+  display: flex;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 15px;
+  color: #685978;
+  background: #edeaf6;
+}
+.report-tabs button,
+.trend-mode button {
+  white-space: nowrap;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 11px;
+  padding: 0 18px;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.report-tabs button[aria-pressed="true"] {
+  color: white;
+  background: #7050b2;
+  box-shadow: 0 2px 6px #67439722;
+}
+.trend-mode {
+  background: #f4f1fa;
+  border-radius: 11px;
+}
+.trend-mode button {
+  font-size: 12px;
+  padding: 0 11px;
+  min-height: 32px;
+  white-space: nowrap;
+  border-radius: 8px;
+}
+.trend-mode button[aria-pressed="true"] {
+  background: white;
+  color: #654499;
+  box-shadow: 0 1px 5px #5f4d8221;
+}
+.report-main,
+.report-pair,
+.stat-grid {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.report-main > *,
+.report-pair > * {
+  min-width: 0;
+}
+.stat {
+  background: white;
+  border: 1px solid #e7e2ee;
+  border-radius: 16px;
+  display: grid;
+  align-content: space-between;
+  gap: 7px;
+  padding: 18px 21px;
+}
+.stat:first-child {
+  border-color: #dbcef1;
+  background: linear-gradient(115deg, #f4efff, #fdfcff);
+}
+.stat > strong {
+  font-size: clamp(20px, 2vw, 28px);
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+.report-caption {
+  color: #746880;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 5px 0 12px;
+}
+.report-lines > div,
+.report-drill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+  min-height: 44px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 0;
+  color: #534863;
+  overflow-wrap: anywhere;
+}
+.report-drill strong,
+.report-lines dd {
+  font-weight: 650;
+  color: #382d4a;
+}
+.report-drill small,
+.reports small {
+  font-size: 12px;
+  color: #776b88;
+}
+.report-drill > * {
+  min-width: 0;
+}
+.report-drill:not(:disabled):hover,
+.report-link:hover {
+  color: #7043ad;
+  background: #faf8fe;
+}
+.report-drill:disabled {
+  cursor: default;
+}
+.report-lines > div {
+  border-bottom: 1px solid #eeeaf4;
+  flex-wrap: wrap;
+}
+.report-lines .subtotal,
+.subtotal {
+  background: #f6f2fe;
+  color: #654397;
+  font-weight: 650;
+  padding: 12px;
+  font-size: 14px;
+  border-radius: 12px;
+  margin-block: 5px;
+  border: 0;
+}
+.report-lines dd.negative {
+  color: #ac3650;
+}
+.report-link {
+  color: #6743a5;
+  font-weight: 650;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  margin-top: 6px;
+}
+.trend {
+  container-type: inline-size;
+}
+.plot {
+  position: relative;
+  height: 200px;
+  margin: 32px 12px 48px 56px;
+}
+.plot-grid {
+  position: absolute;
+  width: 100%;
+  border-top: 1px dashed;
+  pointer-events: none;
+}
+.plot-grid span,
+.plot-label {
+  display: block;
+  position: absolute;
+  color: #766883;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.plot-grid span {
+  right: calc(100% + 10px);
+  transform: translateY(-50%);
+}
+.plot button {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 6px;
+}
+.plot button[aria-pressed="true"] {
+  background: #7952c010;
+}
+.plot-label {
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.plot-dot {
+  background: #7954bc;
+  border-radius: 100%;
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px #7954bc;
+  width: 9px;
+  height: 9px;
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+.plot button[aria-pressed="true"] .plot-dot {
+  width: 13px;
+  height: 13px;
+}
+.plot-step {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  color: #6740a7;
+}
+.plot-step:disabled {
+  color: #c5bbd5;
+}
+@container (max-width:470px) {
+  .wide-label {
+    display: none;
+  }
+  .plot {
+    margin: 28px 9px 42px 45px;
+    height: 165px;
+  }
+  .plot-label,
+  .plot-grid span {
+    font-size: 11px;
+  }
+  .plot-grid span {
+    right: calc(100% + 6px);
+  }
+  .trend-mode button {
+    min-height: 40px;
+  }
+}
+@media (min-width: 640px) {
+  .report-tabs {
+    min-width: 300px;
+  }
+}
+@media (max-width: 639px) {
+  .report-tabs {
+    width: 100%;
+  }
+  .report-tabs button {
+    padding: 0 6px;
+    min-height: 44px;
+  }
+  .stat-grid {
+    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stat {
+    padding: 12px;
+    gap: 8px;
+  }
+  .stat:first-child:nth-last-child(3) {
+    grid-column: 1/-1;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+  }
+  .stat:first-child:nth-last-child(3) > strong {
+    grid-row: 2;
+    font-size: 24px;
+  }
+  .stat:first-child:nth-last-child(3) > span:last-child {
+    grid-row: 2;
+    justify-self: end;
+  }
+  .stat > span:first-child {
+    font-size: 13px;
+  }
+}
+@media (max-width: 399px) {
+  .stat > span:first-child {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .stat:first-child:nth-last-child(3) > span:first-child {
+    flex-direction: row;
+    align-items: center;
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "name": "@naptime/api",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/server.js",
+    "db:generate": "node ../../scripts/prisma.mjs generate",
+    "db:migrate:dev": "node ../../scripts/prisma.mjs migrate dev",
+    "db:migrate:deploy": "node ../../scripts/prisma.mjs migrate deploy",
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@naptime/shared": "workspace:*",
+    "@prisma/client": "6.19.3",
+    "prisma": "6.19.3",
+    "better-auth": "1.7.7",
+    "@better-auth/passkey": "1.7.7",
+    "express": "5.2.1",
+    "express-rate-limit": "8.7.0",
+    "helmet": "8.3.0",
+    "multer": "2.5.0",
+    "file-type": "22.1.1",
+    "@aws-sdk/client-s3": "3.1144.0",
+    "@aws-sdk/s3-request-presigner": "3.1144.0",
+    "sharp": "0.35.5",
+    "zod": "4.6.6",
+    "dotenv": "18.0.5"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/multer": "2.3.0"
+  }
+}

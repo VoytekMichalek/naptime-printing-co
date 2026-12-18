@@ -1,0 +1,27 @@
+# SOP adoption
+
+Profile: combined public website/private application, advanced backend. Foundation: matching SOP templates adapted into a new monorepo. Better Auth grant/transaction patterns were adapted from the owner's existing personal finance application; no demo credentials or bypass were retained.
+
+Authoritative source: https://github.com/codename-systems/codename-project-sops
+Adopted revision: b26c3b14c98aa17a2b929d1f211e8d11cbb0440b
+Retrieved: 2026-11-14T22:48:11.856Z (15 November 2026, 08:48 AEST).
+Adoption date: 15 November 2026. This revision is fixed for this implementation and its follow-ups.
+
+Copied baseline: docs/standards/*.md, docs/sops/*.md, docs/checklists/*.md and docs/ready-to-deploy.md from the matching report template. The Codename attribution SVG is copied into both apps. Relative links between standards, procedures and checklists retain their adopted layout. Upstream templates/examples not copied are reference-only links to the exact source revision.
+
+Approved exceptions in the user's implementation plan:
+- Personal ownership: VoytekMichalek/naptime-printing-co, instead of Codename organisation ownership.
+- Matching GHCR namespace ghcr.io/voytekmichalek/naptime-printing-co-{api,site}.
+- Project-owned CI and release workflows, preserving audits, browser coverage, exact-commit evidence and image smoke/security checks; private Codename reusable workflows cannot be called by this public personal repository. Untrusted/public work runs on GitHub-hosted runners.
+
+Instantiation is not a readiness assessment. R01–R19 remain Unverified and overall Not ready until a separate evidence-based assessment. Complete CI has not run until an authorized push. Nothing in this record authorizes publication or deployment.
+
+## Private order CRM change
+
+On 18 December 2026 the owner requested a private order CRM in place of the website. The active runtime now uses the Web Application track with one API image and the compiled web client. The historical storefront remains separate with its existing regression and image checks. The adopted revision and ownership exceptions above remain unchanged.
+
+Current main retrieved through the installed read-only helper at 2026-12-18T00:36:31.792Z was b26c3b14c98aa17a2b929d1f211e8d11cbb0440b, identical to the adopted snapshot.
+
+## Initial CRM release
+
+The read-only helper retrieved main at 2026-12-18T01:50:00.554Z for v0.0.1. Its revision b26c3b14c98aa17a2b929d1f211e8d11cbb0440b matches the adopted snapshot and remains fixed for this release.

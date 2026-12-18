@@ -1,0 +1,42 @@
+name: naptime-printing-co
+services:
+  postgres:
+    image: postgres:17.7
+    environment:
+      POSTGRES_USER: naptime
+      POSTGRES_PASSWORD: naptime_local_only
+      POSTGRES_DB: naptime
+    ports: ["127.0.0.1:55437:5432"]
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U naptime -d naptime"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  storage:
+    build:
+      context: .
+      dockerfile: docker/minio.local.Dockerfile
+    image: naptime-minio:local
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: naptime_local
+      MINIO_ROOT_PASSWORD: naptime_local_storage_only
+    ports: ["127.0.0.1:9017:9000", "127.0.0.1:9018:9001"]
+    volumes: ["storage:/data"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://localhost:9000/minio/health/live",
+        ]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+volumes:
+  postgres:
+  storage:

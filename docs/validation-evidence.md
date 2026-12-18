@@ -1,0 +1,112 @@
+# Local validation evidence
+
+Date: 15 November 2026 (Australia/Brisbane). Candidate: initial uncommitted working tree in VoytekMichalek/naptime-printing-co. No source commit, push, release or deployment has been performed. These are focused development results, not complete CI or an R01–R19 assessment.
+
+## Observed passes
+
+| Scope | Command / evidence | Result |
+| --- | --- | --- |
+| Tooling and services | pinned mise Node 24.22.2 / pnpm 11.1.3, frozen lockfile install; compose.local.yml | Installed; PostgreSQL and source-built local MinIO healthy |
+| Migrations and starter content | pnpm db:migrate:deploy; pnpm db:seed | Schema and six approved private drafts present; edits preserved |
+| Types and source checks | pnpm typecheck; pnpm lint; pnpm guardrails | Passed; source files under configured caps |
+| Production app compilation | pnpm build and affected service rebuilds | Next server rendering and Vite/Express compilation passed; admin chunks split below 320 KB each |
+| Core API workflow | pnpm exec vitest run tests/workflow.integration.test.ts | Passed: publication, duplicate submission/conversion, customer reuse, snapshots, approval, draft versions, payments/refunds, multi-item totals and conflicts |
+| Access defenses | pnpm exec vitest run tests/security.integration.test.ts --testNamePattern 'superseded\|last admin\|denies' | Three selected cases passed: role/origin protections, last administrator, session revocation, superseded/expired invitations |
+| Passkeys in real browser transport | pnpm exec playwright test e2e/access.spec.ts --project=desktop | Passed: concurrent bootstrap completion, invitation acceptance, spare key, last-key protection, logout and fresh sign-in |
+| Mobile publication and enquiry | pnpm exec playwright test e2e/public.spec.ts --project=mobile --grep 'published product' | Passed: SSR content/canonical/sitemap, enquiry receipt, published visibility and real missing/unpublished 404s |
+| Refresh timing stability | Same mobile publication selection with --repeat-each=10, retries 0 | Ten consecutive passes (26.6 seconds) |
+| Maker screens | pnpm exec playwright test e2e/studio.spec.ts --project=desktop and --project=mobile | Passed after field-label correction; customer, two items, file upload, approval, payment and fulfilment persisted; no horizontal page overflow |
+| Enquiry notes during conversion | pnpm exec playwright test e2e/enquiries.spec.ts --project=desktop | Passed; notes typed in the dialog are saved atomically with conversion |
+| Upload boundaries | pnpm exec vitest run tests/uploads.integration.test.ts | Passed: STL acceptance, five-minute private signed download, stale retry conflict, real streamed 250 MiB+1 rejection, 20 MiB+1 photo rejection |
+| Storefront production image | pnpm smoke:site | Passed: runtime-only canonical, SSR, sitemap/robots, 404, revalidation allow/deny, API failure distinct from missing content, readiness 503 on upstream failure, placeholders rejected |
+| API production image | pnpm smoke:api | Final local candidate passed fresh/current/pending/failed migrations, preserved user, private-route denial, SPA routes, authenticated build metadata and quiet/redacted logs. |
+| YAML and documentation | Python YAML parse; local Markdown target check | Workflows parsed; references checked after adding documentation index/evidence |
+| Secret isolation | Candidate text scan against generated local secret values; git ignore checks | No generated local secrets in candidate source; .env and .local/test-env.json ignored; per-service examples included |
+| Local handover | Browser inspection and HTTP requests to localhost:3017 | Shop and studio load; API/storage and site dependency readiness return ready |
+
+## Corrections made during verification
+
+An enquiry advisory-lock query initially attempted to deserialize PostgreSQL void; it now executes the lock without reading a result. Explicit label/control associations fix select and hint accessibility. An initial desktop maker run overlapped a security fixture reset and was discarded; the independent serial rerun passed. Production image tests now capture both stdout and stderr, and use a controlled upstream 503 to distinguish a real upstream failure from a dropped fixture socket. The API image generates Prisma after OpenSSL is available and retains its locked migration CLI.
+
+## Deliberately outstanding evidence
+
+Complete GitHub CI, whole-suite coverage, all browser projects (including WebKit), dependency audit and image vulnerability scans await an authorized public-repository push. The full local gate was not run. CI and release retain these checks unchanged; focused local passes do not replace them. The public source repository is currently empty until publication is authorized.
+
+R01–R19 remain Unverified in ready-to-deploy.md. No R2 account, production domain, live deployment, real-owner passkey registration or launch content has been tested. Their supplied inputs and approvals are separate from local fixture evidence. Final product photos/prices/About content and Facebook destination remain pending.
+
+## Final image identities
+
+Both are local, unpublished verification images built from the final application sources:
+
+- API/admin: naptime-api:verification — sha256:1670d45479da89c47f3c86e2c2422794155dfebcbb76b2580a4fee0e8aa2fbba.
+- Storefront: naptime-site:verification — sha256:02f4acee9de09ca9d2825f5568448678f4019995e229a78cabbb4810b02fa8d7.
+
+Each final image passed its focused smoke script. Build metadata deliberately identifies an uncommitted/unreleased candidate. GitHub release images will embed the authorized exact source commit and version instead.
+
+## Storefront design revision — 15 November 2026
+
+Owner requested the real Instagram logo, a professional pastel/bubbly design and all six products visible locally. Replaced the drawn text logo with the downloaded profile image; added self-hosted licensed fonts, a photo-led homepage, responsive collection filters and explicit photo-pending states. The guarded local preview importer displayed the six named products in order with quote-only prices. Five now have matching Instagram product photography; the dog bauble remains clearly photo-pending. Original source and size limitations are in asset-provenance.md.
+
+- `pnpm typecheck`, `pnpm guardrails`, `pnpm lint`: passed.
+- `pnpm build`: API, portal and storefront production builds passed. Final storefront-only build also passed after the logo blending/favicon refinement.
+- `pnpm exec vitest run tests/catalogue-preview.integration.test.ts`: passed. Exercises description validation, publishing without photos, public DTO privacy, adding/removing the last photo, media denial after removal and draft 404s, all against the isolated test database.
+- `pnpm exec playwright test e2e/collection.spec.ts --project=desktop --project=mobile`: 2 passed. Six cards in order, filters, photo placeholders, detail routes, social link and no horizontal overflow.
+- `pnpm exec playwright test e2e/collection.spec.ts --project=mobile --repeat-each=10`: 10 consecutive passes, no retries, 37.0 seconds. An earlier overlapping runner invocation conflicted with shared report output and was discarded; the recorded run was sequential.
+- `pnpm exec playwright test e2e/public.spec.ts --project=mobile --grep 'published product'`: passed, including public enquiry, metadata, sitemap, revalidation and true 404 after unpublishing.
+- Read-only local visual smoke: desktop/mobile both passed with the actual six catalogue records, five loaded Instagram product images and locally loaded Fredoka; no development records were reset. Screenshots: `.local/shop-desktop.png`, `.local/shop-mobile.png`, `.local/collection-desktop.png`, `.local/collection-mobile.png`. Desktop and mobile screenshots visually inspected.
+
+No complete local suite, public push, image publication or deployment was performed for this design revision. Earlier container-image smoke evidence applies to the earlier images, not these modified sources. Full GitHub CI and current-image release checks remain outstanding.
+
+Safari/WebKit collection check: not executed successfully on this workstation. The pinned WebKit download completed, but host validation reports missing `libavif16`. No host package changes were made. Safari remains a GitHub CI check; desktop Chromium and Android Chromium focused checks passed locally.
+
+## Three-step introduction refinement — 15 November 2026
+
+Replaced the photo hero with the owner's requested personalised prints/gifts headline and a three-step ordering list on the right. Pink, lilac and mint bubble icons illustrate the steps; the list stacks below the headline on narrow screens. Removed the repeated ordering section below the products. Added a lightweight, decorative pastel confetti SVG background across the public site.
+
+Focused validation: site typecheck, source guardrails and changed-component ESLint passed. The existing read-only desktop/mobile storefront smoke check passed (2/2), preserving all six listings and five real product photos, with no horizontal overflow. Desktop and phone introduction screenshots visually inspected (`.local/intro-desktop.png`, `.local/intro-mobile.png`). This was a presentation change; no database reset or full suite was needed.
+
+## Storefront simplification — 15 November 2026
+
+Removed both thin announcement ribbons, all copy and buttons beside the introduction headline, the extra promotional section, and repeated marketing slogans across the public pages and portal. The six product descriptions now use concise factual wording. Updated local catalogue fields only where they exactly matched the original starter copy, retained a local backup, incremented record versions and recorded audit events; storefront refresh was confirmed. No customer or order records changed. Existing browser selectors were updated for the simpler form and dashboard labels.
+
+Following the owner's further review, removed all background shapes. The final background is plain warm cream, with pastel colour retained in the introduction and step icons.
+
+Focused checks: workspace typecheck, source guardrails and ESLint on changed sources passed. The read-only desktop/mobile Chromium smoke passed (2/2), checking all six products, five loaded product photos, local fonts, no horizontal overflow, product-to-enquiry navigation with the selected product, the renamed personalisation field and the About placeholder. This is copy and presentation work; no additional implementation-mirroring unit tests or full local suite were added. Final screenshots are `.local/intro-desktop.png` and `.local/intro-mobile.png`. Complete CI and current-image release checks remain outstanding.
+
+## Quick social messaging — 15 November 2026
+
+Added a shared quick-message control beside the homepage product heading and moved product-page contact controls above personalisation/turnaround information. Renamed the product copy action to “Copy enquiry message”; it retains the product name and URL. Facebook remains unset while awaiting Nicola Michalek's exact profile/Messenger destination. No account has been guessed, no messaging API connected, and no external message sent.
+
+Focused checks passed: site typecheck, changed-source ESLint, guardrails, and the read-only desktop/mobile Chromium smoke (2/2). The browser checks verify the Instagram destination and the copied enquiry payload using a clipboard test double, plus existing catalogue/navigation/layout assertions. Screenshots `.local/intro-desktop.png` and `.local/message-mobile.png` were visually inspected. The same messaging assertions were added to the maintained isolated collection browser test for subsequent complete CI; that complete gate has not run locally. Device-specific external chat handoff and the eventual Facebook destination still need real-account verification.
+
+## Facebook destination connected — 15 November 2026
+
+Owner supplied Nicola Michalek’s profile at `https://www.facebook.com/nicola.arratoon`. Configured `https://m.me/nicola.arratoon` for the homepage and product-page Facebook buttons, with the supplied profile as a fallback. The live Messenger short link resolved to a specific conversation destination behind the Messenger sign-in screen; no sign-in or message sending was performed.
+
+Site typecheck, changed-source ESLint and focused desktop/mobile Chromium smoke passed (2/2). Checks assert both chat destinations, the Facebook profile fallback and the copied enquiry payload. Desktop and mobile screenshots were inspected with both buttons visible. Signed-in conversation access depends on the visitor's account and Nicola's messaging settings; it was not exercised.
+
+## Private order CRM · 18 December 2026
+
+The active working copy is the personal Naptime workspace. The original folder and its uncommitted source were left intact. The initial validation notes above describe the previous storefront. The current project standard retrieval is recorded in [SOP adoption](sop-adoption.md).
+
+The private app compiled with the pinned toolchain. API and web type checks, focused ESLint checks and source guardrails passed. Local /readyz succeeded, the root redirected to Orders and requests for orders and finances without a session returned 401. The public product and enquiry routes returned 404. First-admin setup closed after registration. Prisma confirmed the database was current after the vinyl and supply order migrations.
+
+The seven selected Vitest cases passed across order-crm.integration, workflow.integration, uploads.integration and finances.integration. Coverage included stale edits, gallery privacy, image validation, approvals, refunds, reversals, concurrent supply order retries and payments in a later month.
+
+The private Playwright harness passed 17 cases with one worker and zero retries. Orders, studio, enquiries, library and finances journeys passed on desktop Chromium, mobile Chromium and iPhone WebKit. The access journey passed with virtual authenticators on both Chromium projects. WebKit used locally unpacked, package-checksum-verified AVIF libraries. These browser and integration tests used a separate PostgreSQL database and MinIO bucket, with synthetic customers and existing catalogue imagery.
+
+An additional responsive layout check passed at widths of 320, 360, 390, 430 and 768 CSS pixels across nine views. Both finance forms fitted at each width without horizontal scrolling. The tracker with the extra vinyl step and both mobile forms were also visually reviewed.
+
+Separately, the personal workspace connected to the private R2 bucket. All 14 original and preview objects across seven records were copied and checked against their sources. The local originals were retained. The signed download and preview checks succeeded and anonymous object access was denied.
+
+The optional old Next.js build failed when its CSS worker could not bind a port. Private verification ran against the compiled Express and Vite application with public catalogue routes disabled. The legacy storefront, full CI, release images and deployment remain outside this verification.
+
+## Financial and operations reporting · 18 December 2026
+
+The shared, API and web builds, web type check, targeted ESLint and guardrails passed. Three focused finance and report integration cases passed. They covered access, data projection, Brisbane date boundaries, leap years, empty intervals, turnaround, on-time denominators, cancellation and signed cash totals compared with the finance ledger.
+
+The selected Playwright journeys for reports, finances, access, library and studio passed on their configured browser projects with zero retries. The finance and reporting run passed six checks. After the layout refinements the access, library, reports and studio run passed eleven, including the report checks again. The report journey checked a negative cash interval in a six-month sample, running net, comparison dates, CSV values and links to purchases and orders. Data for the journeys came from the isolated test database.
+
+The layout sweep used a single signed-in test session and resized eleven views from 320 to 1920 CSS pixels across ten widths. It covered Orders, Customers, Products, both reports, Finances, New order, Users, My account, Documentation and System. The test checked horizontal scrolling, switcher label fit and access controls inside their table. Manual screenshot review also covered customer, order and product details. A preceding version of the sweep repeated sign-in checks on every resize and reached the test rate limit. The revised sweep resizes each loaded page with the rate limit unchanged.
+
+The local /readyz endpoint passed and the unauthenticated report endpoint returned 401. No public deployment, full CI or physical phone test was performed.

@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+**/.next
+**/dist
+pnpm-lock.yaml
+docs/standards
+docs/sops
+docs/checklists
+.local
+coverage
+playwright-report
+test-results

@@ -1,0 +1,2 @@
+ALTER TABLE "OrderItem" ADD COLUMN "requiresVinyl" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "Order" ALTER COLUMN "stage" SET DEFAULT 'Design';

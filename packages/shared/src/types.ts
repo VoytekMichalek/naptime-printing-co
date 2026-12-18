@@ -1,0 +1,194 @@
+export type Person = {
+  id: string;
+  name: string;
+  email: string;
+  role: "admin" | "member";
+  state: string;
+};
+export type ProductImage = {
+  id: string;
+  url: string;
+  alt: string;
+  sortOrder: number;
+};
+export type Product = {
+  id: string;
+  name: string;
+  slug: string;
+  category: string;
+  description: string;
+  personalisation: string;
+  turnaround: string;
+  priceMode: "fixed" | "from" | "quote";
+  priceCents: number | null;
+  availability: "Made to order" | "Available" | "Temporarily unavailable";
+  status: "draft" | "published" | "archived";
+  sortOrder: number;
+  version: number;
+  images: ProductImage[];
+  updatedAt: string;
+};
+export type Customer = {
+  _count?: { orders: number };
+  id: string;
+  name: string;
+  email: string | null;
+  socialContact: string;
+  phone: string;
+  notes: string;
+  version: number;
+};
+export type Enquiry = {
+  id: string;
+  reference: string;
+  name: string;
+  email: string;
+  socialContact: string;
+  productId: string | null;
+  product: { name: string } | null;
+  quantity: number;
+  message: string;
+  preferredDate: string | null;
+  fulfilment: "pickup" | "postage";
+  status: string;
+  readAt: string | null;
+  notes: string;
+  createdAt: string;
+  version: number;
+  order: { id: string; reference: string } | null;
+};
+export type OrderItem = {
+  product?: { name: string } | null;
+  id: string;
+  productId: string | null;
+  description: string;
+  personalisation: string;
+  quantity: number;
+  unitPriceCents: number;
+  requiresVinyl: boolean;
+};
+export type Asset = {
+  id: string;
+  originalName: string;
+  contentType: string;
+  size: number;
+  category: string;
+  groupId: string;
+  version: number;
+  createdAt: string;
+  orderItemId: string | null;
+  alt: string;
+  sortOrder: number;
+};
+export type Payment = {
+  id: string;
+  kind: string;
+  amountCents: number;
+  date: string;
+  note: string;
+  reversesId: string | null;
+  createdAt: string;
+};
+export type Activity = {
+  id: string;
+  actorId: string;
+  actorName?: string;
+  action: string;
+  detail: string;
+  createdAt: string;
+};
+export type Order = {
+  id: string;
+  reference: string;
+  customerId: string;
+  customer: Customer;
+  source: "Instagram" | "Facebook" | "Marketplace" | "Website" | "Other";
+  conversationUrl: string;
+  dueDate: string | null;
+  notes: string;
+  items: OrderItem[];
+  stage: string;
+  postageCents: number;
+  fulfilment: "pickup" | "postage";
+  address: string;
+  tracking: string;
+  fulfilmentDate: string | null;
+  version: number;
+  approvedAssetId: string | null;
+  approvedAt: string | null;
+  approvalNote: string;
+  payments: Payment[];
+  assets: Asset[];
+  activities: Activity[];
+  createdAt: string;
+  updatedAt: string;
+  totalCents: number;
+  paidCents: number;
+  balanceCents: number;
+  paymentStatus: string;
+};
+
+export type OrderSummary = Pick<
+  Order,
+  | "id"
+  | "reference"
+  | "createdAt"
+  | "source"
+  | "dueDate"
+  | "stage"
+  | "fulfilment"
+  | "totalCents"
+  | "balanceCents"
+  | "paymentStatus"
+> & {
+  customer: Pick<Customer, "name">;
+  items: Pick<OrderItem, "description" | "quantity">[];
+  photoCount: number;
+  noteCount: number;
+  thumbnailId: string | null;
+};
+
+export type CustomerProfile = Customer & {
+  orders: (Pick<
+    OrderSummary,
+    | "id"
+    | "reference"
+    | "stage"
+    | "dueDate"
+    | "createdAt"
+    | "items"
+    | "totalCents"
+    | "balanceCents"
+    | "paymentStatus"
+  > & { paidCents: number })[];
+  recent: (Activity & { orderId: string; reference: string })[];
+};
+
+export type LibraryProduct = {
+  id: string;
+  name: string;
+  version: number;
+  coverId: string | null;
+  orderCount: number;
+  made: number;
+};
+export type LibraryPhoto = {
+  id: string;
+  originalName: string;
+  createdAt: string;
+  kind: "Product" | "Approved" | "Printed";
+  orderId?: string;
+  reference?: string;
+  shared?: boolean;
+};
+export type ProductHistory = LibraryProduct & {
+  photos: LibraryPhoto[];
+  orders: {
+    id: string;
+    reference: string;
+    customer: string;
+    createdAt: string;
+    stage: string;
+    items: Pick<OrderItem, "description" | "quantity" | "personalisation">[];
+  }[];
+};

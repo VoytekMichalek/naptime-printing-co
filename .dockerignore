@@ -1,0 +1,15 @@
+.git
+node_modules
+**/node_modules
+**/dist
+**/.next
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+.local
+test-results
+playwright-report
+coverage

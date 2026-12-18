@@ -1,0 +1,13 @@
+node_modules/
+build-info.json
+dist/
+.next/
+.env
+.env.*
+!.env.example
+!.env.local.example
+coverage/
+playwright-report/
+test-results/
+.local/
+*.tsbuildinfo

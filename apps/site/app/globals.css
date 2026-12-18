@@ -1,0 +1,159 @@
+@import "tailwindcss";
+@import "./shop.css";
+@font-face {
+  font-family: Fredoka;
+  src: url("/fonts/fredoka.ttf") format("truetype");
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("/fonts/dm-sans.ttf") format("truetype");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+:root {
+  font-family: "DM Sans", sans-serif;
+  color: #51434b;
+  background: #fffbf4;
+  font-synthesis: none;
+}
+body {
+  margin: 0;
+  background-color: #fffbf4;
+}
+::selection {
+  background: #eadcf2;
+  color: #51434b;
+}
+button,
+a,
+input,
+textarea,
+select {
+  -webkit-tap-highlight-color: transparent;
+  outline-offset: 5px;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid #88526e;
+}
+.brand-font {
+  font-family: Fredoka, sans-serif;
+  font-weight: 500;
+}
+.eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: #74646d;
+}
+.shell {
+  width: min(1180px, calc(100% - 96px));
+  margin-inline: auto;
+}
+.brand-mark {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  width: 166px;
+  height: 78px;
+}
+.brand-mark img {
+  position: absolute;
+  width: 166px;
+  height: 166px;
+  top: -43px;
+  max-width: none;
+  mix-blend-mode: darken;
+}
+.site-header {
+  background: #fffbf4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding-block: 9px;
+}
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 33px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.site-nav a {
+  transition: color 0.2s;
+}
+.site-nav a:hover {
+  color: #a85c7b;
+}
+.nav-enquiry {
+  border: 1px solid #d6b9c8;
+  border-radius: 999px;
+  padding: 11px 20px;
+}
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #a3768a;
+}
+@layer components {
+  .button-primary {
+    @apply inline-flex min-h-12 items-center justify-center gap-4 rounded-full bg-[#85536b] px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-[#6e4258];
+  }
+  .button-secondary {
+    @apply inline-flex min-h-12 items-center justify-center gap-4 rounded-full border border-[#c8aebe] bg-[#fffbf4] px-6 py-3 text-sm font-semibold transition hover:bg-white;
+  }
+  .form-input {
+    @apply min-h-12 w-full rounded-xl border border-[#d6c7cf] bg-white px-4 py-3 text-sm outline-[#88526e];
+  }
+}
+@media (max-width: 640px) {
+  .shell {
+    width: calc(100% - 36px);
+  }
+  .site-header {
+    gap: 12px;
+    padding-block: 5px;
+  }
+  .brand-mark {
+    width: 132px;
+    height: 69px;
+  }
+  .brand-mark img {
+    width: 144px;
+    height: 144px;
+    top: -36px;
+    left: -7px;
+  }
+  .site-nav {
+    gap: 18px;
+    font-size: 12px;
+  }
+  .site-nav .nav-enquiry,
+  .site-nav .nav-instagram {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
