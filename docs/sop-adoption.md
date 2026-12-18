@@ -14,7 +14,7 @@ Approved exceptions in the user's implementation plan:
 - Matching GHCR namespace ghcr.io/voytekmichalek/naptime-printing-co-{api,site}.
 - Project-owned CI and release workflows, preserving audits, browser coverage, exact-commit evidence and image smoke/security checks; private Codename reusable workflows cannot be called by this public personal repository. Untrusted/public work runs on GitHub-hosted runners.
 
-Instantiation is not a readiness assessment. R01–R19 remain Unverified and overall Not ready until a separate evidence-based assessment. Complete CI has not run until an authorized push. Nothing in this record authorizes publication or deployment.
+The initial instantiation left R01–R19 unverified. See the [separate readiness assessment](ready-to-deploy.md) for current application evidence. Publication and deployment require their own authorisation.
 
 ## Private order CRM change
 

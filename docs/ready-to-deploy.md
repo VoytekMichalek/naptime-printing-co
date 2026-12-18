@@ -1,45 +1,39 @@
-# Ready to deploy — Naptime Printing Co
+# Deployment readiness for Naptime Printing Co 0.0.1
 
-Overall decision: **Not ready**. This report is initialized, not assessed. R01–R19 remain **Unverified**. Instantiation and selected development checks do not constitute a readiness assessment.
+**Ready to deploy** under [the adopted checklist](checklists/ready-to-deploy.md). All 19 checks apply to the private CRM. This decision covers application behaviour. GitHub CI, verified publication and live service checks are tracked separately.
 
-## Candidate and evidence context
+## Candidate and evidence
 
-- Owner: Voytek Michalek.
-- Profile: combined public website/private application, advanced backend.
-- Adopted revision: b26c3b14c98aa17a2b929d1f211e8d11cbb0440b, retrieved 2026-11-14T22:48:11.856Z.
-- Candidate: uncommitted initial working tree. No release, pushed candidate or complete GitHub CI result exists.
-- Assessment date/verifier: not yet assigned.
-- Available development evidence: [validation evidence](validation-evidence.md). A future assessor must map evidence to a fixed candidate and each requirement.
-- Services: Next.js site, Express API/admin, PostgreSQL, private S3-compatible storage.
+Codex assessed the application for Voytek Michalek on 18 December 2026, Brisbane time. The source revision was `5eb5d80a33b24cffbb8e2dee122b3b6aab949a0a` with a frozen pnpm lockfile. The adopted standard was `b26c3b14c98aa17a2b929d1f211e8d11cbb0440b`. The target runs the API and React CRM together, with PostgreSQL 17 and private S3-compatible storage. The legacy site is excluded from the rollout.
 
-## Checklist results
+All checks used disposable fixtures. No production passkey or setup token was used. Commands used the pinned mise environment.
 
-| ID | Requirement | Result | Evidence or applicability reason |
+- [Access tests](../e2e/access.spec.ts) passed on desktop and mobile Chromium with `CRM_ONLY=1 pnpm exec playwright test e2e/access.spec.ts`. The tests used the isolated test database, a Vite production build and virtual WebAuthn devices. The application showed version 0.0.1, tag unreleased, the candidate commit and the Brisbane equivalent of the build timestamp from `build-info.json`.
+- All five [security cases](../tests/security.integration.test.ts) passed with `pnpm exec vitest run tests/security.integration.test.ts` on the isolated database. The API fixture includes regression coverage for the optional storefront.
+- [Image checks](../scripts/smoke-api-image.mjs) passed with `API_IMAGE=naptime-api:preflight-5eb5d80 pnpm smoke:api` after building [Dockerfile.api](../Dockerfile.api) with the candidate commit. Fresh PostgreSQL and MinIO instances ran on a disposable network. A clean database had six products and no customers or orders.
+
+## Results
+
+| ID | Check | Result | Observed evidence |
 | --- | --- | --- | --- |
-| R01 | Passkey sign-in | Unverified | Not assessed; instantiation does not establish readiness. |
-| R02 | First-admin setup | Unverified | Not assessed; instantiation does not establish readiness. |
-| R03 | Users table | Unverified | Not assessed; instantiation does not establish readiness. |
-| R04 | Add user | Unverified | Not assessed; instantiation does not establish readiness. |
-| R05 | Accept invitation | Unverified | Not assessed; instantiation does not establish readiness. |
-| R06 | Invitation safeguards | Unverified | Not assessed; instantiation does not establish readiness. |
-| R07 | Change role | Unverified | Not assessed; instantiation does not establish readiness. |
-| R08 | Delete user | Unverified | Not assessed; instantiation does not establish readiness. |
-| R09 | Protect the last administrator | Unverified | Not assessed; instantiation does not establish readiness. |
-| R10 | Lost-passkey recovery | Unverified | Not assessed; instantiation does not establish readiness. |
-| R11 | Manage own passkeys | Unverified | Not assessed; instantiation does not establish readiness. |
-| R12 | Logout | Unverified | Not assessed; instantiation does not establish readiness. |
-| R13 | Confirm destructive actions | Unverified | Not assessed; instantiation does not establish readiness. |
-| R14 | Build identity | Unverified | Not assessed; instantiation does not establish readiness. |
-| R15 | Automatic database setup | Unverified | Not assessed; instantiation does not establish readiness. |
-| R16 | No production Compose | Unverified | Not assessed; instantiation does not establish readiness. |
-| R17 | Minimal environment examples | Unverified | Not assessed; instantiation does not establish readiness. |
-| R18 | Environment examples per deployed service | Unverified | Not assessed; instantiation does not establish readiness. |
-| R19 | Quiet, meaningful logs | Unverified | Not assessed; instantiation does not establish readiness. |
+| R01 | Passkey sign-in | Passed | Access tests reached Orders after signing in again with a passkey. |
+| R02 | First administrator | Passed | The interrupted setup could be retried. Only one concurrent verification succeeded. A repeat bootstrap returned 409. The image restarted with no token after completion and user removal. Restoring the token did not reopen setup. |
+| R03 | Users table | Passed | The second administrator saw the first person's name, email, role and state. |
+| R04 | Add user | Passed | Creating the invitation returned a link. The copy button put the same link on the isolated browser clipboard. |
+| R05 | Accept invitation | Passed | A second device registered a passkey from the invitation and reached Orders. |
+| R06 | Invitation safeguards | Passed | Security tests rejected expired and replaced links. The browser test confirmed that reusing the accepted link failed. |
+| R07 | Change role | Passed | Demotion revoked the session. A member could not administer users. |
+| R08 | Remove user | Passed | The removed member lost access. The order's activity still identified the original actor. |
+| R09 | Protect the last administrator | Passed | Both removal and demotion returned 409. |
+| R10 | Recover access | Passed | Confirmed reset removed sessions and passkeys. The replacement invitation worked with a new passkey. |
+| R11 | Manage passkeys | Passed | A spare could be added and removed. Removing the last key was refused. |
+| R12 | Sign out | Passed | Sign-out returned the browser to sign-in and the orders API returned 401. |
+| R13 | Confirm actions | Passed | The tests cancelled user removal and reset after viewing revocation warnings. Both administrators stayed active. Reset and passkey removal required confirmation. |
+| R14 | Build identity | Passed | System displayed all four build fields from the local artefact. The authenticated API response matched the metadata baked into the container. |
+| R15 | Database setup | Passed | The [entrypoint](../docker/api-start.mjs) applied committed migrations before serving. Current and pending schemas started correctly. An intentionally failed migration exited before serving. |
+| R16 | Deployment services | Passed | [Deployment instructions](deployment.md) specify separate services. Only local development and testing use Compose. |
+| R17 | Minimal inputs | Passed | [API configuration](../apps/api/src/lib/config.ts) and its consumers use the database URL, auth origin and secret, initial setup token, S3 endpoint, region, bucket and credential pair. No policy tuning is required. |
+| R18 | Service examples | Passed | [API runtime inputs](../apps/api/.env.example) cover the combined image. [Local setup](setup.md) uses one ignored root environment file from [.env.local.example](../.env.local.example). The optional [site example](../apps/site/.env.example) contains only its runtime origins and revalidation secret. |
+| R19 | Operational logging | Passed | Repeated probes, anonymous denials and missing routes did not add log noise. The fixture secrets were absent. Migration failure emitted a specific error and no startup event. |
 
-## Outstanding assessment
-
-For each R01–R19 row, the missing evidence is a scoped assessment of that requirement against the final fixed candidate. No row is marked as a known failure. Next action: an assigned assessor follows [the adopted readiness procedure](sops/ready-to-deploy.md) and [authoritative checklist](checklists/ready-to-deploy.md), maps reusable evidence, runs only missing targeted checks and records result, expected/observed behaviour, commands and owner for every outstanding row. Responsible assessor: unassigned.
-
-## Decision rationale and validity
-
-Ready to deploy requires every applicable R01–R19 row to pass and every Not applicable result to have a concrete reason. This initial report has no such assessment, so it remains Not ready. Product launch inputs, release publication, registry availability, backups, production provisioning and live deployment follow their own policies; they do not expand the R01–R19 decision scope. See [deployment](deployment.md) for operational work.
+Recheck affected rows after changes to implementation, dependencies, migrations or build inputs. The release workflow separately verifies the tagged images before publication.
