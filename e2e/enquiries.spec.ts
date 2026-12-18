@@ -33,7 +33,10 @@ test("an enquiry, approved design and printed photos stay with one customer and 
     page.locator("header").getByText("Enquiry", { exact: true }),
   ).toBeVisible();
   const path = page.url();
-  await page.getByRole("link", { name: /← Orders/ }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Orders", exact: true })
+    .click();
   await expect(page.getByLabel("Search orders")).toBeVisible();
   await choose(page, "Production status", "Enquiry");
   await expect(page.getByText("1 matching order")).toBeVisible();

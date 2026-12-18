@@ -47,7 +47,10 @@ test("new customer, notes and two photos stay with an order after reopening", as
     600,
   );
   await page.getByRole("button", { name: "Close dialog" }).click();
-  await page.getByRole("link", { name: /← Orders/ }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Orders", exact: true })
+    .click();
   await expect(
     page.locator("table").getByText("Charlie Example"),
   ).toBeVisible();
