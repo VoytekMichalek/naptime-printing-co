@@ -6,9 +6,14 @@ import { libraryProductSchema, type LibraryProduct } from "@naptime/shared";
 import { api, queryClient, send, useAction } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import {
+  ProductFields,
+  productDefaults,
+  productValues,
+  productInput,
+} from "./ProductFields";
+import {
   Empty,
   ErrorState,
-  Field,
   Heading,
   Input,
   Loading,
@@ -29,11 +34,11 @@ export function AddProduct({
   close: () => void;
   select?: (p: LibraryProduct) => void;
 }) {
-  const [name, setName] = useState("");
+  const [values, setValues] = useState(() => productValues());
   const save = useAction(async () => {
     const created = await send<LibraryProduct>(
       "/admin/library",
-      libraryProductSchema.parse({ name }),
+      libraryProductSchema.parse(productInput(values)),
     );
     queryClient.setQueryData<LibraryProduct[]>(["library"], (list = []) =>
       [...list, created].sort((a, b) => a.name.localeCompare(b.name)),
@@ -44,7 +49,7 @@ export function AddProduct({
   return (
     <Modal
       title="Add product"
-      description="Group similar orders and photos under one name."
+      description="Set a print time, starting price and vinyl choice for this product."
       open
       onOpenChange={(v) => {
         if (!v) close();
@@ -58,18 +63,11 @@ export function AddProduct({
           save.mutate();
         }}
       >
-        <Field label="Product name">
-          <Input
-            autoComplete="off"
-            required
-            maxLength={120}
-            placeholder="e.g. Santa Board"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </Field>
+        <ProductFields value={values} onChange={setValues} />
         {save.error && <ErrorState error={save.error} />}
-        <Button disabled={!name.trim() || save.isPending}>Save product</Button>
+        <Button disabled={!values.name.trim() || save.isPending}>
+          Save product
+        </Button>
       </form>
     </Modal>
   );
@@ -142,6 +140,9 @@ export function Products() {
                 <h2 className="display text-lg leading-tight [overflow-wrap:anywhere] sm:text-xl">
                   {p.name}
                 </h2>
+                <p className="mt-1 text-sm font-semibold text-[#6948a7] empty:hidden">
+                  {productDefaults(p)}
+                </p>
                 <p className="mt-2 text-xs text-[#70627e] sm:text-sm">
                   {p.made} made · {p.orderCount}{" "}
                   {p.orderCount === 1 ? "order" : "orders"}

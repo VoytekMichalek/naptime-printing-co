@@ -1,25 +1,36 @@
-import { OrderItems, blankItem } from "./OrderItems";
+import { useLibrary } from "../products/Products";
+import { OrderItems, blankItem, productItem } from "./OrderItems";
+import { OrderSource } from "./OrderSource";
 import { useState } from "react";
 import { CustomerForm } from "../Customers";
 import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   handover,
   newOrderSchema,
   startingStages,
   type Order,
+  type LibraryProduct,
   type Customer,
   money,
 } from "@naptime/shared";
-import { UserRound, Truck, UserRoundPlus, Check } from "lucide-react";
+import {
+  ChevronLeft,
+  UserRound,
+  Truck,
+  UserRoundPlus,
+  Check,
+} from "lucide-react";
 import { api, send, useAction } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Calendar } from "../../components/ui/Calendar";
 import { Picker } from "../../components/ui/Picker";
 import {
+  Heading,
+  Loading,
   Modal,
   SectionTitle,
   Panel,
@@ -29,6 +40,34 @@ import {
   ErrorState,
 } from "../../components/ui/primitives";
 
+export function NewOrder() {
+  const [params] = useSearchParams();
+  const products = useLibrary();
+  const id = params.get("product");
+  // The form takes a snapshot on mount. Wait for current defaults even when
+  // the library cache still has the product from before an edit.
+  if (id && !products.isFetchedAfterMount) return <Loading />;
+  if (id && products.error)
+    return (
+      <ErrorState
+        error={products.error}
+        retry={() => void products.refetch()}
+      />
+    );
+  const product = products.data?.find((p) => p.id === id);
+  return (
+    <div className="mx-auto max-w-4xl">
+      <Link
+        className="mb-4 inline-flex items-center text-sm text-[#6950ac]"
+        to={params.get("view") === "kanban" ? "/orders?view=kanban" : "/orders"}
+      >
+        <ChevronLeft size={16} /> Orders
+      </Link>
+      <Heading title="New order" />
+      <OrderForm product={product} />
+    </div>
+  );
+}
 type FormInput = z.input<typeof newOrderSchema>;
 type FormData = z.output<typeof newOrderSchema>;
 export function OrderForm({
@@ -37,7 +76,7 @@ export function OrderForm({
   done,
 }: {
   order?: Order;
-  product?: { id: string; name: string };
+  product?: LibraryProduct;
   done?: () => void;
 }) {
   const navigate = useNavigate();
@@ -61,11 +100,7 @@ export function OrderForm({
       address: "",
       tracking: "",
       fulfilmentDate: null,
-      items: [
-        product
-          ? { ...blankItem, productId: product.id, description: product.name }
-          : blankItem,
-      ],
+      items: [product ? productItem(product) : blankItem],
     },
   });
   const action = useAction(async (v: FormData) => {
@@ -75,12 +110,16 @@ export function OrderForm({
       o ? details : { ...details, initialStage },
       o ? "PUT" : "POST",
     );
-    navigate("/orders/" + saved.id);
+    navigate(
+      "/orders/" +
+        saved.id +
+        (params.get("view") === "kanban" ? "?view=kanban" : ""),
+    );
   }, done);
   const v = form.watch();
   const errors = form.formState.errors;
   const total = v.items.reduce(
-    (sum, i) => sum + (i.quantity * i.unitPriceCents || 0),
+    (sum, i) => sum + (i.quantity * (i.unitPriceCents ?? 0) || 0),
     v.postageCents ?? 0,
   );
   const isQuote = (o?.stage ?? v.initialStage) === "Enquiry";
@@ -154,18 +193,13 @@ export function OrderForm({
               />
             </Field>
           )}
-          <Field label="Source">
-            <Picker
-              value={v.source}
-              choices={newOrderSchema.shape.source.options}
-              onPick={(source) =>
-                form.setValue(
-                  "source",
-                  newOrderSchema.shape.source.parse(source),
-                )
-              }
-            />
-          </Field>
+          <OrderSource
+            value={v.source}
+            onChange={(source) =>
+              form.setValue("source", source, { shouldValidate: true })
+            }
+            error={errors.source?.message}
+          />
           <Field label="Due date" error={errors.dueDate?.message}>
             <Calendar
               value={v.dueDate}

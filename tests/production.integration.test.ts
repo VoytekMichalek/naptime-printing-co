@@ -159,9 +159,17 @@ it("approves a whole batch atomically, files photos by product and preserves his
     })
     .expect(400);
   expect((await c.post(path + "/approval", approval)).body.vinylCut).toBe(true);
-  await batch(5, second).expect(201);
+  const print = path + "/items/" + second + "/print";
+  await c.put(print, { version: 5, printed: true }).expect(200);
+  const edited = (await c.post(path + "/approval", { ...approval, version: 6 }))
+    .body;
+  expect(edited.items[1].printed).toBe(true);
+  await batch(7, second).expect(201);
   expect(await gallery(a)).toHaveLength(1);
-  expect((await c.get(path)).body.vinylCut).toBe(false);
+  expect((await c.get(path)).body).toMatchObject({
+    vinylCut: false,
+    items: [{ printed: false }, { printed: false }],
+  });
   const product = library + "/" + a;
   await c.put(product, { version: 1, name: "LARGE SIGN" }).expect(409);
   await c.put(product, { version: 1, name: "New name" }).expect(200);

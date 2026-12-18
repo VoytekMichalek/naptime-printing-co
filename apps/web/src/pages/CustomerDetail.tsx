@@ -25,7 +25,7 @@ import {
 import { Button } from "../components/ui/button";
 import { dateLabel, timestamp, activityDetail } from "../lib/dates";
 import { outstanding } from "./orders/orderList";
-import { Stage } from "./orders/OrderRow";
+import { OrderStage } from "./orders/OrderRow";
 import { CustomerForm, Avatar } from "./Customers";
 
 export function CustomerDetail() {
@@ -132,7 +132,7 @@ export function CustomerDetail() {
                       <span className="font-bold text-[#694aa3]">
                         {o.reference}
                       </span>
-                      <Stage stage={o.stage} />
+                      <OrderStage order={o} />
                       <ChevronRight
                         size={16}
                         className="ml-auto text-[#998bac]"

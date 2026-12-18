@@ -79,7 +79,10 @@ test("maker creates a multi-item order, approves a draft, records money and fulf
   await page.getByRole("button", { name: "Record approval" }).click();
   await expect(progress.getByRole("button")).toHaveCount(5);
   await checkSteps(2, "Printed");
-  await page.getByRole("button", { name: "Mark printed" }).click();
+  await page.getByRole("button", { name: "Mark printed for item 2" }).click();
+  await expect(page.getByText("1 of 2 items printed")).toBeVisible();
+  await checkSteps(2, "Printed");
+  await page.getByRole("button", { name: "Mark printed for item 1" }).click();
   await expect(
     page.getByRole("button", { name: "Mark vinyl cut" }),
   ).toBeVisible();

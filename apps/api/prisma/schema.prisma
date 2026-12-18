@@ -95,6 +95,9 @@ model AuditEvent {
   createdAt DateTime @default(now())
 }
 model Product {
+  defaultPriceCents Int?
+  printMinutes Int?
+  requiresVinyl Boolean @default(false)
   removedFromLibraryAt DateTime?
   id String @id @default(uuid())
   name String
@@ -150,6 +153,10 @@ model Enquiry {
   updatedAt DateTime @updatedAt
   order Order?
 }
+model OrderSource {
+  key String @id
+  name String
+}
 model Order {
   id String @id @default(uuid())
   number Int @unique @default(autoincrement())
@@ -162,6 +169,7 @@ model Order {
   dueDate String?
   notes String @default("")
   stage String @default("Design")
+  boardPosition Int?
   postageCents Int @default(0)
   fulfilment String
   address String @default("")
@@ -192,6 +200,9 @@ model OrderItem {
   quantity Int
   unitPriceCents Int
   requiresVinyl Boolean @default(false)
+  printed Boolean @default(false)
+  partialQuantity Int @default(0)
+  partialPercent Int @default(0)
   position Int
   assets Asset[]
 }

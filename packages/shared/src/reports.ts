@@ -4,6 +4,7 @@ import { handover } from "./schemas.js";
 
 export type ReportOrder = Pick<
   Order,
+  | "printWork"
   | "id"
   | "reference"
   | "stage"

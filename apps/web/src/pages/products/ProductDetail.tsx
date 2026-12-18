@@ -1,4 +1,5 @@
 import { ProductActions } from "./ProductActions";
+import { productDefaults } from "./ProductFields";
 import { useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
@@ -22,7 +23,7 @@ import {
   ErrorState,
   Empty,
 } from "../../components/ui/primitives";
-import { Stage } from "../orders/OrderRow";
+import { OrderStage } from "../orders/OrderRow";
 
 function Gallery({ product: p }: { product: ProductHistory }) {
   const [active, setActive] = useState<LibraryPhoto | null>(null);
@@ -213,7 +214,8 @@ export function ProductDetail() {
           p.made +
           " made · " +
           p.orderCount +
-          (p.orderCount === 1 ? " order" : " orders")
+          (p.orderCount === 1 ? " order" : " orders") +
+          (productDefaults(p) ? " · " + productDefaults(p) : "")
         }
       >
         <ProductActions product={p} />
@@ -240,7 +242,7 @@ export function ProductDetail() {
                 <div className="flex flex-wrap items-center gap-2">
                   <strong className="text-[#6f4fa7]">{o.reference}</strong>
                   <span className="font-semibold">{o.customer}</span>
-                  <Stage stage={o.stage} />
+                  <OrderStage order={o} />
                   <ChevronRight className="ml-auto" size={17} />
                 </div>
                 <p className="my-2 text-xs text-[#776e83]">

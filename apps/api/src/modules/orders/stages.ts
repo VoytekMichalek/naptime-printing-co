@@ -9,6 +9,7 @@ import {
 import type { z } from "zod";
 import { HttpError } from "../../lib/errors.js";
 import type { StoredOrder } from "./order.service.js";
+import { printedQuantity } from "./printing.js";
 
 // Map previous records on read so their original audit entries remain intact.
 export function stageOf({
@@ -27,13 +28,37 @@ export function stageOf({
     (approvedAssetId ? "Approved" : "Design")
   );
 }
-export const clearApproval = {
+export const unprinted = {
+  printed: false,
+  partialQuantity: 0,
+  partialPercent: 0,
+};
+const resetPrinting = {
+  items: { updateMany: { where: {}, data: unprinted } },
+};
+const clearApproval = {
+  ...resetPrinting,
   approvedAt: null,
   approvedAssetId: null,
   additionalApprovedAssetIds: [],
   vinylCut: false,
   approvalNote: "",
 };
+
+export function resetDesign(order: StoredOrder, change: "items" | "draft") {
+  const current = stageOf(order);
+  const stage =
+    current === "Cancelled" || (current === "Enquiry" && change === "items")
+      ? current
+      : "Design";
+  return {
+    ...clearApproval,
+    stage,
+    fulfilmentDate: null,
+    boardPosition: current === stage ? order.boardPosition : null,
+  };
+}
+
 export function approvedStage(
   order: StoredOrder,
   assetId: string,
@@ -53,7 +78,13 @@ export function approvedStage(
     additionalApprovedAssetIds: additionalAssetIds,
     ...(same
       ? { stage }
-      : { stage: "Approved", fulfilmentDate: null, vinylCut: false }),
+      : {
+          ...resetPrinting,
+          stage: "Approved",
+          boardPosition: stage === "Approved" ? order.boardPosition : null,
+          fulfilmentDate: null,
+          vinylCut: false,
+        }),
   };
 }
 
@@ -62,6 +93,56 @@ export function productionLabel(stage: string, cut: boolean) {
   if (stage === vinyl) return "Printed and vinyl cut";
   return stage;
 }
+export function printChange(
+  order: StoredOrder,
+  itemId: string,
+  progress:
+    | { printed: boolean }
+    | { printedQuantity: number; partialPercent: number },
+) {
+  const current = stageOf(order);
+  const item = order.items.find((i) => i.id === itemId);
+  if (!item) throw new HttpError(400, "Choose an item from this order.");
+  const percent = "printed" in progress ? 0 : progress.partialPercent;
+  const count =
+    "printed" in progress
+      ? progress.printed
+        ? item.quantity
+        : 0
+      : progress.printedQuantity + Number(percent === 100);
+  const partialPercent = percent % 100;
+  if (
+    count < 0 ||
+    count > item.quantity ||
+    (count === item.quantity && partialPercent)
+  )
+    throw new HttpError(
+      400,
+      `Enter a printed quantity from 0 to ${item.quantity}.`,
+    );
+  if (
+    !["Approved", "Printed", vinyl].includes(current) ||
+    (printedQuantity(item) === count && item.partialPercent === partialPercent)
+  )
+    throw new HttpError(409, "Check the current printing status of this item.");
+
+  const printed = count === item.quantity;
+  const complete =
+    printed && order.items.every((i) => i.id === itemId || i.printed);
+  const stage = complete ? (order.vinylCut ? vinyl : "Printed") : "Approved";
+  return {
+    items: {
+      update: {
+        where: { id: itemId },
+        data: { printed, partialQuantity: printed ? 0 : count, partialPercent },
+      },
+    },
+    stage,
+    boardPosition: stage === current ? order.boardPosition : null,
+    fulfilmentDate: null,
+  };
+}
+
 export function stageChange(
   order: StoredOrder,
   input: z.output<typeof stageSchema>,
@@ -78,7 +159,8 @@ export function stageChange(
   if (next === "Design" || next === "Enquiry")
     return { ...changes, ...clearApproval };
   if (next === "Approved") {
-    if (current === "Printed" || current === vinyl) return changes;
+    if (current === "Printed" || current === vinyl)
+      return { ...changes, ...resetPrinting };
     if (
       current !== "Design" ||
       !input.noDraftRequired ||
@@ -102,8 +184,11 @@ export function stageChange(
   // Keep the existing reporting stages. Cut-first orders are still awaiting
   // printing, and reach the combined milestone only when both jobs are done.
   if (next === "Printed") {
-    if (current === "Approved")
-      return { ...changes, stage: order.vinylCut ? vinyl : "Printed" };
+    if (current === "Approved") {
+      if (order.items.length !== 1)
+        throw new HttpError(409, "Mark each item printed separately.");
+      return printChange(order, order.items[0]!.id, { printed: true });
+    }
     if (current === vinyl || (current === handover && previous === "Printed"))
       return { ...changes, vinylCut: false };
   }

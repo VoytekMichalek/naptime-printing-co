@@ -2,19 +2,22 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { type LibraryProduct, renameProductSchema } from "@naptime/shared";
+import { type LibraryProduct, editLibraryProductSchema } from "@naptime/shared";
+import { ProductFields, productValues, productInput } from "./ProductFields";
 import { send, queryClient } from "../../lib/api";
 import { Button } from "../../components/ui/button";
-import {
-  Field,
-  Input,
-  Modal,
-  ErrorState,
-} from "../../components/ui/primitives";
+import { Modal, ErrorState } from "../../components/ui/primitives";
 
 export function ProductActions({ product: p }: { product: LibraryProduct }) {
   const [mode, setMode] = useState<"edit" | "delete" | null>(null);
-  const [name, setName] = useState(p.name);
+  const [values, setValues] = useState(() => productValues(p));
+  const initial = productValues(p);
+  const unchanged =
+    values.name.trim() === p.name &&
+    values.price === initial.price &&
+    values.hours === initial.hours &&
+    values.minutes === initial.minutes &&
+    values.requiresVinyl === p.requiresVinyl;
   const navigate = useNavigate();
   const deleting = mode === "delete";
   const save = useMutation({
@@ -23,7 +26,10 @@ export function ProductActions({ product: p }: { product: LibraryProduct }) {
       if (deleting) return send(path, { version: p.version }, "DELETE");
       return send(
         path,
-        renameProductSchema.parse({ name, version: p.version }),
+        editLibraryProductSchema.parse({
+          ...productInput(values),
+          version: p.version,
+        }),
         "PUT",
       );
     },
@@ -45,7 +51,7 @@ export function ProductActions({ product: p }: { product: LibraryProduct }) {
   });
   function open(next: "edit" | "delete") {
     save.reset();
-    setName(p.name);
+    setValues(productValues(p));
     setMode(next);
   }
   return (
@@ -81,7 +87,7 @@ export function ProductActions({ product: p }: { product: LibraryProduct }) {
         description={
           deleting
             ? "This removes the product and its gallery from Products. Existing orders, their photos and payment history stay intact."
-            : "The new name will appear in Products and on linked orders. Item descriptions stay as recorded."
+            : "The name appears on linked orders. Price and vinyl defaults apply only to new items."
         }
         open={mode !== null}
         onOpenChange={(v) => {
@@ -101,15 +107,7 @@ export function ProductActions({ product: p }: { product: LibraryProduct }) {
               {p.orderCount} linked {p.orderCount === 1 ? "order" : "orders"}
             </div>
           ) : (
-            <Field label="Product name">
-              <Input
-                required
-                maxLength={120}
-                value={name}
-                autoComplete="off"
-                onChange={(e) => setName(e.target.value)}
-              />
-            </Field>
+            <ProductFields value={values} onChange={setValues} />
           )}
           {save.error && <ErrorState error={save.error} />}
           <div className="flex flex-wrap justify-end gap-2">
@@ -126,7 +124,7 @@ export function ProductActions({ product: p }: { product: LibraryProduct }) {
               variant={deleting ? "destructive" : "default"}
               disabled={
                 save.isPending ||
-                (!deleting && (!name.trim() || name.trim() === p.name))
+                (!deleting && (!values.name.trim() || unchanged))
               }
             >
               {deleting ? "Delete product" : "Save changes"}

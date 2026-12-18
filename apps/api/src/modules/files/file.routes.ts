@@ -1,5 +1,5 @@
 import { approvedPhotos } from "./approved-photos.js";
-import { approvedStage, stageOf, clearApproval } from "../orders/stages.js";
+import { approvedStage, resetDesign } from "../orders/stages.js";
 import { Router } from "express";
 import type { Response } from "express";
 import { approvedUploadSchema } from "@naptime/shared";
@@ -115,12 +115,7 @@ filesRouter.post("/:parent/:id/files", upload, async (req, res) => {
                   approvalNote,
                 }
               : category === "draft"
-                ? {
-                    ...clearApproval,
-                    fulfilmentDate: null,
-                    stage:
-                      stageOf(order) === "Cancelled" ? "Cancelled" : "Design",
-                  }
+                ? resetDesign(order, "draft")
                 : {}),
           },
         });

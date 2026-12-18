@@ -1,5 +1,5 @@
 import { choose } from "./fixtures";
-import { test, expect, session, testImage } from "./fixtures";
+import { test, expect, session, testImage, database } from "./fixtures";
 test("new customer, notes and two photos stay with an order after reopening", async ({
   page,
 }, info) => {
@@ -97,4 +97,270 @@ test("new customer, notes and two photos stay with an order after reopening", as
   await expect(
     page.locator("header").getByText("Shipped / Picked Up", { exact: true }),
   ).toBeVisible();
+});
+
+test("Orders lists every line and sorts stages in both workflow directions", async ({
+  page,
+}, info) => {
+  await session(page);
+  const db = database();
+  const stages = [
+    "Printed",
+    "Design",
+    "Cancelled",
+    "Approved",
+    "Shipped / Picked Up",
+    "Enquiry",
+    "Vinyl cut",
+    "Approved",
+  ];
+  const lines = [
+    "Name sign for a birthday party",
+    "School board",
+    "Matching bag tag",
+  ];
+  try {
+    for (const [index, stage] of stages.entries()) {
+      const cutFirst = index === stages.length - 1;
+      const printed = ["Printed", "Vinyl cut", "Shipped / Picked Up"].includes(
+        stage,
+      );
+      await db.order.create({
+        data: {
+          customer: { create: { name: "Customer " + (index + 1) } },
+          stage,
+          vinylCut: cutFirst || stage === "Vinyl cut",
+          source: "Community fair",
+          fulfilment: "pickup",
+          items: {
+            create: (stage === "Design" ? lines : ["Gift box"]).map(
+              (description, position) => ({
+                description,
+                position,
+                quantity: position + 1,
+                unitPriceCents: 1200,
+                printed,
+                requiresVinyl:
+                  cutFirst || stage === "Vinyl cut" || stage === "Printed",
+              }),
+            ),
+          },
+        },
+      });
+    }
+  } finally {
+    await db.$disconnect();
+  }
+  await page.goto("/admin/orders");
+  const table = page.getByRole("table", { name: "Orders" });
+  const items = table
+    .getByRole("listitem")
+    .filter({ hasText: /Name sign|School board|Matching bag tag/ });
+  await expect(items).toHaveText(lines.map((name, i) => i + 1 + " × " + name));
+  for (const item of await items.all()) {
+    await expect(item).toBeVisible();
+    expect(
+      await item.evaluate(
+        (el) =>
+          el.scrollHeight <= el.clientHeight + 1 &&
+          el.scrollWidth <= el.clientWidth + 1,
+      ),
+    ).toBe(true);
+  }
+  const sort = async (ascending: boolean) => {
+    const header = table.getByRole("columnheader", { name: "Stage" });
+    if (await header.isVisible()) {
+      await header.getByRole("button").click();
+      await expect(header).toHaveAttribute(
+        "aria-sort",
+        ascending ? "ascending" : "descending",
+      );
+    } else {
+      await choose(page, "Sort orders", ascending ? "Stage ↑" : "Stage ↓");
+    }
+  };
+  const order = [
+    "Enquiry",
+    "Design",
+    "Approved",
+    "Cut · Print pending",
+    "Awaiting vinyl cutting",
+    "Ready for pickup",
+    "Shipped / Picked Up",
+    "Cancelled",
+  ];
+  const displayed = table.locator("tbody .stage");
+  await sort(true);
+  await expect(displayed).toHaveText(order);
+  await expect(
+    page.locator("body").evaluate((el) => el.scrollWidth <= innerWidth),
+  ).resolves.toBe(true);
+  await page.screenshot({
+    path: info.outputPath("stage-sort.png"),
+    fullPage: true,
+    scale: "css",
+  });
+  await sort(false);
+  await expect(displayed).toHaveText([...order].reverse());
+  await page.getByLabel("Search orders").fill("Matching bag tag");
+  await expect(displayed).toHaveText(["Design"]);
+  await expect(items).toHaveCount(3);
+});
+
+test("one ready queue covers pickup and postage while vinyl work stays separate", async ({
+  page,
+}, info) => {
+  await session(page);
+  const db = database();
+  const ready = "Ready for pickup or shipping";
+  const waiting = "Awaiting vinyl cutting";
+  try {
+    for (const [name, fulfilment, needsVinyl, cut] of [
+      ["Jordan Hill", "pickup", true, true],
+      ["Taylor Bell", "postage", false, false],
+      ["Alex Lee", "postage", true, false],
+    ] as const) {
+      await db.order.create({
+        data: {
+          source: "Other",
+          customer: { create: { name } },
+          fulfilment,
+          vinylCut: cut,
+          stage: cut ? "Vinyl cut" : "Printed",
+          items: {
+            create: {
+              position: 0,
+              quantity: 1,
+              printed: true,
+              description: "Gift box",
+              unitPriceCents: 2000,
+              requiresVinyl: needsVinyl,
+            },
+          },
+        },
+      });
+    }
+  } finally {
+    await db.$disconnect();
+  }
+  await page.goto("/admin/orders?view=kanban");
+  const lane = (name: string) =>
+    page.getByRole("region", { name, exact: true });
+  const cards = lane(ready).getByRole("article");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText("Ready to ship");
+  await expect(cards.last()).toContainText("Ready for pickup");
+  await expect(lane(waiting)).toContainText("Alex Lee");
+  await expect(lane("Vinyl cut")).toHaveCount(0);
+  for (const name of [waiting, ready]) {
+    const heading = lane(name).getByRole("heading");
+    if (info.project.name !== "desktop") await heading.scrollIntoViewIfNeeded();
+    await expect(heading).toBeInViewport({ ratio: 0.99 });
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({
+    path: info.outputPath("ready.png"),
+    fullPage: true,
+    scale: "css",
+  });
+  await cards.last().getByRole("button").press("ArrowUp");
+  await expect(cards.first()).toContainText("Jordan Hill");
+  await page.reload();
+  await expect(cards.first()).toContainText("Jordan Hill");
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  await choose(page, "Production status", ready);
+  await expect(page.locator("tbody .stage")).toHaveText([
+    "Ready to ship",
+    "Ready for pickup",
+  ]);
+  await page.getByRole("link", { name: "NP-00002" }).click();
+  await expect(
+    page.getByRole("button", {
+      name: "Change status, currently Ready to ship",
+    }),
+  ).toBeVisible();
+});
+
+test("Kanban keeps active stages in place and moves completed jobs into the list", async ({
+  page,
+}, info) => {
+  await session(page);
+  const db = database();
+  try {
+    await db.customer.create({
+      data: {
+        name: "Riley King",
+        orders: {
+          create: ["Printed", "Cancelled"].map((stage) => ({
+            stage,
+            source: "Other",
+            fulfilment: "pickup",
+            items: {
+              create: {
+                description:
+                  stage === "Printed" ? "Ready sign" : "Cancelled sign",
+                quantity: 1,
+                unitPriceCents: 500,
+                position: 0,
+                printed: stage === "Printed",
+              },
+            },
+          })),
+        },
+      },
+    });
+  } finally {
+    await db.$disconnect();
+  }
+  await page.goto("/admin/orders");
+  const list = page.getByRole("table", { name: "Orders" });
+  await expect(list).toContainText("Ready sign");
+  await choose(page, "Production status", "Cancelled");
+  await expect(list).toContainText("Cancelled sign");
+  await expect(list).not.toContainText("Ready sign");
+  await page.getByRole("button", { name: "Kanban" }).click();
+  const board = page.getByRole("region", { name: "Order board" });
+  await expect(board.getByRole("region")).toHaveCount(5);
+  await expect(board.getByRole("article")).toHaveCount(1);
+  await expect(board).toContainText("Ready sign");
+  await expect(page.getByLabel("Production status")).toHaveText(
+    "All active stages",
+  );
+  await page.getByLabel("Production status").click();
+  await expect(
+    page.getByRole("menuitemradio", { name: "Approved" }),
+  ).toBeVisible();
+  for (const name of ["Shipped / Picked Up", "Cancelled"])
+    await expect(page.getByRole("menuitemradio", { name })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  if (info.project.name === "desktop") {
+    for (const width of [320, 600, 768, 1024, 1170, 1440]) {
+      await page.setViewportSize({ width, height: 850 });
+      const layout = await board.evaluate((el) => ({
+        fits:
+          el.scrollWidth <= el.clientWidth &&
+          document.documentElement.scrollWidth <= innerWidth,
+        rows: new Set(
+          Array.from(el.children, (lane) => lane.getBoundingClientRect().top),
+        ).size,
+      }));
+      expect(layout.fits, String(width)).toBe(true);
+      if (width >= 1024) expect(layout.rows, String(width)).toBe(1);
+      if (width === 1024)
+        await page.screenshot({
+          path: info.outputPath("compact.png"),
+          fullPage: true,
+          scale: "css",
+        });
+    }
+  }
+  await board.getByRole("button", { name: /Move NP-/ }).click();
+  await choose(page, "Stage", "Shipped / Picked Up");
+  await page.getByRole("button", { name: "Confirm move" }).click();
+  await expect(board.getByRole("article")).toHaveCount(0);
+  await expect(board.getByRole("region")).toHaveCount(5);
+  await page.getByRole("button", { name: /^All orders/ }).click();
+  await expect(list).toContainText("Ready sign");
+  await expect(list).toContainText("Shipped / Picked Up");
+  await expect(list).toContainText("Cancelled sign");
 });

@@ -1,7 +1,14 @@
-import type { OrderSummary } from "@naptime/shared";
+import {
+  handover,
+  workStages,
+  workStage,
+  type OrderSummary,
+} from "@naptime/shared";
 
-export const openOrder = (o: OrderSummary) =>
-  !["Shipped / Picked Up", "Cancelled"].includes(o.stage);
+const activeStage = (stage: string) =>
+  stage !== handover && stage !== "Cancelled";
+export const boardStages = workStages.filter(activeStage);
+export const openOrder = (o: OrderSummary) => activeStage(o.stage);
 export const overdue = (o: OrderSummary, today: string) =>
   Boolean(openOrder(o) && o.dueDate && o.dueDate < today);
 export const outstanding = (o: Pick<OrderSummary, "stage" | "balanceCents">) =>
@@ -15,6 +22,7 @@ export const sortLabels = {
   reference: "Order",
   customer: "Customer",
   dueDate: "Due date",
+  stage: "Stage",
   totalCents: "Total",
   balanceCents: "Balance",
 };
@@ -25,8 +33,15 @@ export function sortOrders(
   key: SortKey,
   ascending: boolean,
 ) {
-  const field = (o: OrderSummary) =>
-    key === "customer" ? o.customer.name : o[key];
+  const field = (o: OrderSummary) => {
+    if (key === "customer") return o.customer.name;
+    if (key === "stage") {
+      const rank = workStages.findIndex((stage) => stage === workStage(o));
+      // Group cut-first jobs just after other approvals, before cutting and handover.
+      return rank * 2 + Number(o.stage === "Approved" && o.vinylCut);
+    }
+    return o[key];
+  };
   const left = field(a);
   const right = field(b);
   if (left === null || right === null)

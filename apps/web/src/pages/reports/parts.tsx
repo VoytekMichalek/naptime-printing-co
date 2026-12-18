@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import {
   money,
+  statusLabel,
   type Period,
   type ReportOrder,
   type ReportSupply,
@@ -145,7 +146,7 @@ export const orderRow = (o: ReportOrder) => ({
   note:
     o.reference +
     " · " +
-    o.stage +
+    statusLabel(o) +
     (o.dueDate ? " · Due " + dateLabel(o.dueDate) : ""),
   value: money(o.totalCents),
   to: "/orders/" + o.id,

@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useIsMutating, useQuery } from "@tanstack/react-query";
-import { Banknote, ChevronRight, PackageCheck, Search } from "lucide-react";
+import { PaymentForm } from "../orders/PaymentForm";
+import { ChevronRight, PackageCheck, Search } from "lucide-react";
 import {
   money,
+  statusLabel,
   toCents,
   supplyStatuses,
   type Order,
@@ -170,86 +172,9 @@ function RecordPayment({
     queryKey: ["order", orderId],
     queryFn: () => api<Order>("/admin/orders/" + orderId),
   });
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
-  const [date, setDate] = useState(today);
-  const [submissionId] = useState(() => crypto.randomUUID());
-  const record = useAction(
-    async () => {
-      if (!order.data) return;
-      return send("/admin/orders/" + orderId + "/payments", {
-        submissionId,
-        kind: "payment",
-        version: order.data.version,
-        date,
-        amountCents: toCents(amount),
-        note,
-      });
-    },
-    () => close(date),
-  );
   if (order.isPending) return <Loading />;
   if (order.error) return <ErrorState error={order.error} />;
-  const o = order.data;
-  return (
-    <form
-      className="space-y-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        record.mutate();
-      }}
-    >
-      <button
-        type="button"
-        disabled={record.isPending}
-        onClick={back}
-        className="grid w-full gap-1 rounded-xl bg-[#f4effc] p-3 text-left text-sm text-[#654e93] [overflow-wrap:anywhere]"
-      >
-        <strong>
-          {o.reference} · {o.customer.name}
-        </strong>
-        <span>Balance {money(o.balanceCents)} · Change order</span>
-      </button>
-      <Field label="Amount received (AUD)">
-        <Input
-          type="number"
-          inputMode="decimal"
-          step="0.01"
-          min="0.01"
-          max="1000000"
-          required
-          placeholder="0.00"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-        />
-      </Field>
-      {o.balanceCents > 0 && (
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setAmount((o.balanceCents / 100).toFixed(2))}
-        >
-          Use balance {money(o.balanceCents)}
-        </Button>
-      )}
-      <Field label="Payment date">
-        <Calendar required value={date} onPick={setDate} />
-      </Field>
-      <Field label="Payment reference (optional)">
-        <Input
-          value={note}
-          maxLength={1000}
-          placeholder="e.g. Bank transfer"
-          onChange={(e) => setNote(e.target.value)}
-        />
-      </Field>
-      {record.error && <ErrorState error={record.error} />}
-      <Button disabled={record.isPending}>
-        <Banknote size={18} />
-        {record.isPending ? "Saving…" : "Save payment"}
-      </Button>
-    </form>
-  );
+  return <PaymentForm order={order.data} back={back} close={close} />;
 }
 export function PaymentDialog({ close }: Close) {
   const saving = useIsMutating() > 0;
@@ -318,7 +243,7 @@ export function PaymentDialog({ close }: Close) {
                       {o.customer.name}
                     </strong>
                     <span className="text-xs text-[#796d8c]">
-                      {o.reference} · {o.stage}
+                      {o.reference} · {statusLabel(o)}
                     </span>
                   </span>
                   <span>{money(o.balanceCents)}</span>

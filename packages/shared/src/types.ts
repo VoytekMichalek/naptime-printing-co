@@ -66,6 +66,9 @@ export type OrderItem = {
   quantity: number;
   unitPriceCents: number;
   requiresVinyl: boolean;
+  printed: boolean;
+  printedQuantity: number;
+  partialPercent: number;
 };
 export type Asset = {
   id: string;
@@ -97,12 +100,18 @@ export type Activity = {
   detail: string;
   createdAt: string;
 };
+export type PrintWork = {
+  minutes: number;
+  remainingUnits: number;
+  unknownUnits: number;
+};
 export type Order = {
+  printWork: PrintWork;
   id: string;
   reference: string;
   customerId: string;
   customer: Customer;
-  source: "Instagram" | "Facebook" | "Marketplace" | "Website" | "Other";
+  source: string;
   conversationUrl: string;
   dueDate: string | null;
   notes: string;
@@ -132,7 +141,9 @@ export type Order = {
 
 export type OrderSummary = Pick<
   Order,
+  | "printWork"
   | "id"
+  | "version"
   | "reference"
   | "createdAt"
   | "source"
@@ -146,6 +157,10 @@ export type OrderSummary = Pick<
 > & {
   customer: Pick<Customer, "name">;
   items: Pick<OrderItem, "description" | "quantity">[];
+  boardPosition: number | null;
+  printedCount: number;
+  partialPrints: number;
+  needsVinyl: boolean;
   photoCount: number;
   noteCount: number;
   thumbnailId: string | null;
@@ -157,6 +172,9 @@ export type CustomerProfile = Customer & {
     | "id"
     | "reference"
     | "stage"
+    | "needsVinyl"
+    | "vinylCut"
+    | "fulfilment"
     | "dueDate"
     | "createdAt"
     | "items"
@@ -170,6 +188,9 @@ export type CustomerProfile = Customer & {
 export type LibraryProduct = {
   id: string;
   name: string;
+  defaultPriceCents: number | null;
+  printMinutes: number | null;
+  requiresVinyl: boolean;
   version: number;
   coverId: string | null;
   orderCount: number;
@@ -192,7 +213,17 @@ export type ProductHistory = LibraryProduct & {
     customer: string;
     createdAt: string;
     stage: string;
-    items: Pick<OrderItem, "description" | "quantity" | "personalisation">[];
+    needsVinyl: boolean;
+    vinylCut: boolean;
+    fulfilment: string;
+    items: Pick<
+      OrderItem,
+      | "description"
+      | "quantity"
+      | "personalisation"
+      | "printed"
+      | "printedQuantity"
+    >[];
   }[];
 };
 

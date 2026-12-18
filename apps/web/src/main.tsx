@@ -17,7 +17,8 @@ import { Users } from "./pages/access/Users";
 import { CustomerDetail } from "./pages/CustomerDetail";
 import { Customers } from "./pages/Customers";
 
-import { Orders, NewOrder } from "./pages/orders/Orders";
+import { NewOrder } from "./pages/orders/OrderForm";
+import { Orders } from "./pages/orders/Orders";
 import { OrderDetail } from "./pages/orders/OrderDetail";
 import { System, Guides } from "./pages/System";
 import "./styles.css";

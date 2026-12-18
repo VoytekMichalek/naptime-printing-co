@@ -25,13 +25,20 @@ customerRouter.get("/:id", async (req, res) => {
           id: true,
           number: true,
           stage: true,
+          fulfilment: true,
+          vinylCut: true,
           approvedAssetId: true,
           createdAt: true,
           dueDate: true,
           postageCents: true,
           items: {
             orderBy: { position: "asc" },
-            select: { description: true, quantity: true, unitPriceCents: true },
+            select: {
+              description: true,
+              quantity: true,
+              unitPriceCents: true,
+              requiresVinyl: true,
+            },
           },
           payments: { select: { amountCents: true } },
           activities: {
@@ -78,6 +85,8 @@ customerRouter.get("/:id", async (req, res) => {
         createdAt,
         dueDate,
         stage,
+        fulfilment,
+        vinylCut,
         approvedAssetId,
       }) => ({
         id,
@@ -85,6 +94,9 @@ customerRouter.get("/:id", async (req, res) => {
         createdAt: createdAt.toISOString(),
         dueDate,
         stage: stageOf({ stage, approvedAssetId }),
+        fulfilment: fulfilment === "postage" ? "postage" : "pickup",
+        vinylCut,
+        needsVinyl: items.some((item) => item.requiresVinyl),
         items: items.map(({ description, quantity }) => ({
           description,
           quantity,

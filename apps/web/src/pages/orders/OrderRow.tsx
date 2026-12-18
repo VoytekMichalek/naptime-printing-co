@@ -1,6 +1,13 @@
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronRight, Image, MessageSquareText, Package } from "lucide-react";
-import { money, type OrderSummary } from "@naptime/shared";
+import {
+  awaitingVinyl,
+  money,
+  readyForHandover,
+  statusLabel,
+  workStage,
+  type OrderSummary,
+} from "@naptime/shared";
 import { dateLabel } from "../../lib/dates";
 import { overdue } from "./orderList";
 
@@ -8,12 +15,18 @@ const tags: Record<string, string> = {
   Enquiry: "bg-[#fce9d9] text-[#994b23]",
   Design: "bg-[#eee5ff] text-[#7146b3]",
   Approved: "bg-[#e1eefc] text-[#2d6197]",
-  "Vinyl cut": "bg-[#ffe6d8] text-[#9d4d28]",
-  Printed: "bg-[#fff0ca] text-[#895817]",
+  [awaitingVinyl]: "bg-[#fff0ca] text-[#895817]",
+  [readyForHandover]: "bg-[#d8f5f5] text-[#126466]",
   "Shipped / Picked Up": "bg-[#dff6eb] text-[#157352]",
   Cancelled: "bg-[#ececf2] text-[#665f70]",
 };
-export function Stage({ stage, cut }: { stage: string; cut?: boolean }) {
+export function Stage({
+  stage,
+  label = stage,
+}: {
+  stage: string;
+  label?: string;
+}) {
   return (
     <span
       className={
@@ -22,8 +35,24 @@ export function Stage({ stage, cut }: { stage: string; cut?: boolean }) {
       }
     >
       <span className="size-1.5 shrink-0 rounded-full bg-current opacity-80" />
-      {cut && stage === "Approved" ? "Cut · Print pending" : stage}
+      {label}
     </span>
+  );
+}
+export function OrderStage({
+  order,
+}: {
+  order: Parameters<typeof workStage>[0] & { vinylCut: boolean };
+}) {
+  return (
+    <Stage
+      stage={workStage(order)}
+      label={
+        order.vinylCut && order.stage === "Approved"
+          ? "Cut · Print pending"
+          : statusLabel(order)
+      }
+    />
   );
 }
 export function OrderRow({
@@ -35,7 +64,6 @@ export function OrderRow({
 }) {
   const navigate = useNavigate();
   const path = "/orders/" + o.id;
-  const first = o.items[0];
   const paymentColour =
     o.stage === "Enquiry"
       ? "text-[#84748e]"
@@ -70,10 +98,12 @@ export function OrderRow({
         <span className="block font-semibold [overflow-wrap:anywhere]">
           {o.customer.name}
         </span>
-        <small>{o.source}</small>
+        <small className="[overflow-wrap:anywhere]">{o.source}</small>
       </td>
       <td className="items">
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div
+          className={`flex min-w-0 gap-2.5 ${o.items.length > 1 ? "items-start" : "items-center"}`}
+        >
           {o.thumbnailId ? (
             <img
               loading="lazy"
@@ -87,17 +117,24 @@ export function OrderRow({
             </span>
           )}
           <div className="min-w-0">
-            <span
-              className="line-clamp-2 [overflow-wrap:anywhere]"
-              title={o.items
-                .map((i) => i.quantity + " × " + i.description)
-                .join(", ")}
-            >
-              {first ? first.quantity + " × " + first.description : "No items"}
-            </span>
-            {(o.items.length > 1 || o.photoCount > 0 || o.noteCount > 0) && (
+            {o.items.length ? (
+              <ul className="space-y-1.5">
+                {o.items.map((item, index) => (
+                  <li key={index} className="flex items-baseline gap-1.5">
+                    <span className="shrink-0 font-semibold tabular-nums text-[#70667e]">
+                      {item.quantity} ×
+                    </span>{" "}
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                      {item.description}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              "No items"
+            )}
+            {(o.photoCount > 0 || o.noteCount > 0) && (
               <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#746c81]">
-                {o.items.length > 1 && <span>+{o.items.length - 1} more</span>}
                 {o.noteCount > 0 && (
                   <span
                     className="inline-flex items-center gap-1"
@@ -133,7 +170,11 @@ export function OrderRow({
         </small>
       </td>
       <td className="stage">
-        <Stage stage={o.stage} cut={o.vinylCut} />
+        <OrderStage order={o} />
+        {o.stage === "Approved" &&
+          (o.printedCount > 0 || o.partialPrints > 0) && (
+            <small className="text-[#674da5]">Partially printed</small>
+          )}
       </td>
       <td className="total tabular-nums">
         <span className="mobile-label">Total </span>

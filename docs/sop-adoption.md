@@ -33,3 +33,11 @@ On 18 December 2026 the owner explicitly requested automatic deployment to perso
 ## Order and product updates
 
 The read-only helper retrieved main at 2026-12-18T03:19:00.681Z for v0.0.2. Revision b26c3b14c98aa17a2b929d1f211e8d11cbb0440b matches the adopted baseline and remains fixed for this work.
+
+## Order entry, printing and Kanban
+
+The read-only helper retrieved main at 2026-12-18T03:56:31.137Z. Revision b26c3b14c98aa17a2b929d1f211e8d11cbb0440b matches the adopted baseline and remains fixed for this change.
+
+## v0.1.0 release
+
+The read-only helper retrieved main at 2026-12-18T05:25:44.879Z. Revision b26c3b14c98aa17a2b929d1f211e8d11cbb0440b matches the adopted baseline and remains fixed for this release.

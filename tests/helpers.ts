@@ -57,6 +57,6 @@ export function client(cookie: string) {
 }
 export async function clear() {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "SupplyOrder", "Activity", "Payment", "Asset", "OrderItem", "Order", "Enquiry", "Customer", "Product", "Publication", "AuditEvent", "RegistrationGrant", "Passkey", "Session", "AuthAccount", "Verification", "User", "Setup" RESTART IDENTITY CASCADE',
+    'TRUNCATE "OrderSource", "SupplyOrder", "Activity", "Payment", "Asset", "OrderItem", "Order", "Enquiry", "Customer", "Product", "Publication", "AuditEvent", "RegistrationGrant", "Passkey", "Session", "AuthAccount", "Verification", "User", "Setup" RESTART IDENTITY CASCADE',
   );
 }

@@ -1,7 +1,9 @@
-import { stageOf, clearApproval } from "./stages.js";
+import { stageOf, resetDesign, unprinted } from "./stages.js";
+import { printWork, printedQuantity } from "./printing.js";
 import { Prisma } from "@prisma/client";
 import {
   handover,
+  standardSources,
   totals,
   type OrderInput,
   type startingStages,
@@ -13,7 +15,9 @@ export const orderInclude = {
   items: {
     orderBy: { position: "asc" as const },
     include: {
-      product: { select: { name: true, removedFromLibraryAt: true } },
+      product: {
+        select: { name: true, printMinutes: true, removedFromLibraryAt: true },
+      },
     },
   },
   payments: { orderBy: { createdAt: "asc" as const } },
@@ -26,11 +30,14 @@ export type StoredOrder = Prisma.OrderGetPayload<{
 export const orderReference = (number: number) =>
   `NP-${String(number).padStart(5, "0")}`;
 export function orderView(order: StoredOrder) {
+  const stage = stageOf(order);
   return {
     ...order,
-    stage: stageOf(order),
-    items: order.items.map(({ product, ...item }) => ({
+    stage,
+    printWork: printWork(stage, order.items),
+    items: order.items.map(({ product, partialQuantity, ...item }) => ({
       ...item,
+      printedQuantity: printedQuantity({ ...item, partialQuantity }),
       product:
         product && !product.removedFromLibraryAt
           ? { name: product.name }
@@ -89,7 +96,19 @@ export async function activity(
 ) {
   await tx.activity.create({ data: { orderId, actorId, action, detail } });
 }
-async function checkProducts(
+async function saveSource(tx: Prisma.TransactionClient, name: string) {
+  const key = name.toLowerCase();
+  const standard = standardSources.find((s) => s.toLowerCase() === key);
+  if (standard) return standard;
+  const source = await tx.orderSource.upsert({
+    where: { key },
+    create: { key, name },
+    update: { key },
+  });
+  return source.name;
+}
+
+async function resolveItems(
   tx: Prisma.TransactionClient,
   items: OrderInput["items"],
   existing: StoredOrder["items"] = [],
@@ -106,25 +125,55 @@ async function checkProducts(
       ),
     ),
   ];
-  if (!ids.length) return;
-  const products = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Product"
-    WHERE id IN (${Prisma.join(ids)}) AND "removedFromLibraryAt" IS NULL ORDER BY id FOR SHARE`;
+  const products = ids.length
+    ? await tx.$queryRaw<
+        {
+          id: string;
+          defaultPriceCents: number | null;
+          requiresVinyl: boolean;
+        }[]
+      >`SELECT id, "defaultPriceCents", "requiresVinyl" FROM "Product"
+    WHERE id IN (${Prisma.join(ids)}) AND "removedFromLibraryAt" IS NULL ORDER BY id FOR SHARE`
+    : [];
   if (products.length !== ids.length)
     throw new HttpError(
       409,
       "A selected product is no longer available. Choose another product or a custom item.",
     );
+  return items.map((item) => {
+    const original = existing.find((i) => i.id === item.id);
+    const product = products.find((p) => p.id === item.productId);
+    return {
+      ...item,
+      unitPriceCents:
+        item.unitPriceCents ??
+        original?.unitPriceCents ??
+        product?.defaultPriceCents ??
+        0,
+      requiresVinyl:
+        item.requiresVinyl ??
+        original?.requiresVinyl ??
+        product?.requiresVinyl ??
+        false,
+    };
+  });
 }
 export async function createOrder(
   input: OrderInput & { initialStage: (typeof startingStages)[number] },
   actorId: string,
 ) {
   return prisma.$transaction(async (tx) => {
-    const { items, version: _version, initialStage, ...data } = input;
-    await checkProducts(tx, items);
+    const {
+      items: requested,
+      version: _version,
+      initialStage,
+      ...data
+    } = input;
+    const items = await resolveItems(tx, requested);
     const order = await tx.order.create({
       data: {
         ...data,
+        source: await saveSource(tx, data.source),
         stage: initialStage,
         fulfilmentDate: null,
         items: {
@@ -155,7 +204,8 @@ export async function updateOrder(
   if (!input.version) throw new HttpError(400, "A record version is required.");
   return prisma.$transaction(async (tx) => {
     const before = await lockOrder(tx, id, input.version);
-    const { items, version: _version, ...data } = input;
+    const { items: requested, version: _version, ...data } = input;
+    const items = await resolveItems(tx, requested, before.items);
     if (
       new Set(items.filter((i) => i.id).map((i) => i.id)).size !==
       items.filter((i) => i.id).length
@@ -164,7 +214,6 @@ export async function updateOrder(
     for (const item of items)
       if (item.id && !before.items.some((i) => i.id === item.id))
         throw new HttpError(400, "An item does not belong to this order.");
-    await checkProducts(tx, items, before.items);
     const removed = before.items.filter(
       (i) => !items.some((next) => next.id === i.id),
     );
@@ -197,7 +246,9 @@ export async function updateOrder(
         i.id &&
         before.items.find((b) => b.id === i.id)?.productId !== i.productId,
     );
-    const designChanged = signature(before.items) !== signature(items);
+    const designChanged =
+      items.some((item, i) => item.id !== before.items[i]?.id) ||
+      signature(before.items) !== signature(items);
     await tx.orderItem.deleteMany({
       where: { id: { in: removed.map((i) => i.id) } },
     });
@@ -206,7 +257,7 @@ export async function updateOrder(
       if (itemId)
         await tx.orderItem.update({
           where: { id: itemId },
-          data: { ...fields, position },
+          data: { ...fields, position, ...(designChanged ? unprinted : {}) },
         });
       else
         await tx.orderItem.create({
@@ -217,20 +268,13 @@ export async function updateOrder(
       where: { id },
       data: {
         ...data,
+        source: await saveSource(tx, data.source),
         version: { increment: 1 },
         fulfilmentDate:
           stageOf(before) === handover
             ? (data.fulfilmentDate ?? before.fulfilmentDate)
             : null,
-        ...(designChanged
-          ? {
-              ...clearApproval,
-              fulfilmentDate: null,
-              stage: ["Enquiry", "Cancelled"].includes(stageOf(before))
-                ? stageOf(before)
-                : "Design",
-            }
-          : {}),
+        ...(designChanged ? resetDesign(before, "items") : {}),
       },
     });
     await activity(

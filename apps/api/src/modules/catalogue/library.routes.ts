@@ -4,9 +4,7 @@ import {
   libraryProductSchema,
   approvedIds,
   libraryVersionSchema,
-  renameProductSchema,
-  handover,
-  vinyl,
+  editLibraryProductSchema,
   type LibraryPhoto,
   type ProductHistory,
 } from "@naptime/shared";
@@ -14,13 +12,24 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/db.js";
 import { HttpError } from "../../lib/errors.js";
 import { stageOf } from "../orders/stages.js";
+import { printedQuantity } from "../orders/printing.js";
 import { orderReference } from "../orders/order.service.js";
 
 export const libraryRouter = Router();
-const basic = { id: true, name: true, version: true };
+const basic = {
+  id: true,
+  name: true,
+  version: true,
+  defaultPriceCents: true,
+  printMinutes: true,
+  requiresVinyl: true,
+};
 const image = { id: true, originalName: true, createdAt: true };
-function made(stage: string) {
-  return ["Printed", vinyl, handover].includes(stage);
+function made(
+  item: { printed: boolean; quantity: number; partialQuantity: number },
+  stage: string,
+) {
+  return stage === "Cancelled" ? 0 : printedQuantity(item);
 }
 libraryRouter.get("/", async (_req, res) => {
   const latestPhoto = {
@@ -44,11 +53,12 @@ libraryRouter.get("/", async (_req, res) => {
         select: {
           orderId: true,
           quantity: true,
+          printed: true,
+          partialQuantity: true,
           assets: latestPhoto,
           order: {
             select: {
               stage: true,
-              approvedAssetId: true,
               assets: {
                 ...latestPhoto,
                 where: { ...latestPhoto.where, orderItemId: null },
@@ -70,10 +80,7 @@ libraryRouter.get("/", async (_req, res) => {
           ?.id ??
         null,
       orderCount: new Set(items.map((i) => i.orderId)).size,
-      made: items.reduce(
-        (sum, i) => sum + (made(stageOf(i.order)) ? i.quantity : 0),
-        0,
-      ),
+      made: items.reduce((sum, i) => sum + made(i, i.order.stage), 0),
     })),
   );
 });
@@ -99,24 +106,32 @@ async function checkName(
     );
 }
 libraryRouter.post("/", async (req, res) => {
-  const { name } = libraryProductSchema.parse(req.body);
+  const input = libraryProductSchema.parse(req.body);
   const product = await prisma.$transaction(async (tx) => {
-    await checkName(tx, name);
+    await checkName(tx, input.name);
     return tx.product.create({
-      data: { name, slug: "studio-" + crypto.randomUUID(), category: "Studio" },
+      data: {
+        ...input,
+        slug: "studio-" + crypto.randomUUID(),
+        category: "Studio",
+      },
       select: basic,
     });
   });
   res.status(201).json({ ...product, made: 0, orderCount: 0, coverId: null });
 });
-async function changeProduct(id: string, version: number, name?: string) {
+async function changeProduct(
+  id: string,
+  version: number,
+  input?: z.output<typeof libraryProductSchema>,
+) {
   return prisma.$transaction(async (tx) => {
-    if (name) await checkName(tx, name, id);
+    if (input) await checkName(tx, input.name, id);
     const result = await tx.product.updateMany({
       where: { id, version, removedFromLibraryAt: null },
       data: {
         version: { increment: 1 },
-        ...(name ? { name } : { removedFromLibraryAt: new Date() }),
+        ...(input ?? { removedFromLibraryAt: new Date() }),
       },
     });
     if (!result.count)
@@ -128,8 +143,8 @@ async function changeProduct(id: string, version: number, name?: string) {
   });
 }
 libraryRouter.put("/:id", async (req, res) => {
-  const { name, version } = renameProductSchema.parse(req.body);
-  res.json(await changeProduct(z.uuid().parse(req.params.id), version, name));
+  const { version, ...input } = editLibraryProductSchema.parse(req.body);
+  res.json(await changeProduct(z.uuid().parse(req.params.id), version, input));
 });
 libraryRouter.delete("/:id", async (req, res) => {
   const { version } = libraryVersionSchema.parse(req.body);
@@ -158,6 +173,8 @@ libraryRouter.get("/:id", async (req, res) => {
       createdAt: true,
       customer: { select: { name: true } },
       stage: true,
+      fulfilment: true,
+      vinylCut: true,
       approvedAssetId: true,
       additionalApprovedAssetIds: true,
       items: {
@@ -166,6 +183,9 @@ libraryRouter.get("/:id", async (req, res) => {
           id: true,
           productId: true,
           quantity: true,
+          printed: true,
+          partialQuantity: true,
+          requiresVinyl: true,
           description: true,
           personalisation: true,
         },
@@ -207,13 +227,26 @@ libraryRouter.get("/:id", async (req, res) => {
       id: row.id,
       reference,
       stage: stageOf(row),
+      fulfilment: row.fulfilment,
+      vinylCut: row.vinylCut,
+      needsVinyl: row.items.some((item) => item.requiresVinyl),
       customer: row.customer.name,
       createdAt: row.createdAt.toISOString(),
-      items: matching.map(({ description, personalisation, quantity }) => ({
-        description,
-        personalisation,
-        quantity,
-      })),
+      items: matching.map(
+        ({
+          description,
+          personalisation,
+          quantity,
+          printed,
+          partialQuantity,
+        }) => ({
+          description,
+          personalisation,
+          quantity,
+          printed,
+          printedQuantity: printed ? quantity : partialQuantity,
+        }),
+      ),
     };
   });
   photos.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -221,13 +254,18 @@ libraryRouter.get("/:id", async (req, res) => {
     id,
     name: product.name,
     version: product.version,
+    defaultPriceCents: product.defaultPriceCents,
+    printMinutes: product.printMinutes,
+    requiresVinyl: product.requiresVinyl,
     orders,
     photos,
     coverId: photos[0]?.id ?? null,
     orderCount: orders.length,
     made: orders.reduce(
       (sum, o) =>
-        sum + (made(o.stage) ? o.items.reduce((n, i) => n + i.quantity, 0) : 0),
+        o.stage === "Cancelled"
+          ? sum
+          : sum + o.items.reduce((n, i) => n + i.printedQuantity, 0),
       0,
     ),
   } satisfies ProductHistory);

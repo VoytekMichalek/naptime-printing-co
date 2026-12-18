@@ -22,9 +22,27 @@ export function orderMilestones(items: readonly { requiresVinyl: boolean }[]) {
   );
 }
 export const startingStages = ["Design", "Enquiry"] as const;
+export const standardSources = [
+  "Instagram",
+  "Facebook",
+  "Marketplace",
+  "Website",
+  "Other",
+];
 export const productionStages = [
   "Enquiry",
   ...milestones,
+  "Cancelled",
+] as const;
+export const awaitingVinyl = "Awaiting vinyl cutting";
+export const readyForHandover = "Ready for pickup or shipping";
+export const workStages = [
+  "Enquiry",
+  "Design",
+  "Approved",
+  awaitingVinyl,
+  readyForHandover,
+  handover,
   "Cancelled",
 ] as const;
 export const productStatuses = ["draft", "published", "archived"] as const;
@@ -72,18 +90,25 @@ export const enquirySchema = z.object({
   fulfilment: z.enum(["pickup", "postage"]),
   website: z.string().max(300).default(""),
 });
-export const itemSchema = z.object({
-  id: z.uuid().optional(),
-  productId: z.uuid().nullable().default(null),
-  description: text(300).min(1),
-  personalisation: text(4000).default(""),
-  quantity: z.number().int().min(1).max(10000),
-  unitPriceCents: cents,
-  requiresVinyl: z.boolean().default(false),
-});
+export const itemSchema = z
+  .object({
+    id: z.uuid().optional(),
+    productId: z.uuid().nullable().default(null),
+    description: text(300).min(1),
+    personalisation: text(4000).default(""),
+    quantity: z.number().int().min(1).max(10000),
+    unitPriceCents: cents.optional(),
+    requiresVinyl: z.boolean().optional(),
+  })
+  .refine((item) => item.productId || item.unitPriceCents !== undefined, {
+    path: ["unitPriceCents"],
+    message: "Enter a unit price or use zero for an unpriced item.",
+  });
 export const orderSchema = z.object({
   customerId: z.uuid(),
-  source: z.enum(["Instagram", "Facebook", "Marketplace", "Website", "Other"]),
+  source: text(60)
+    .min(1, "Enter a source.")
+    .transform((name) => name.replace(/\s+/g, " ")),
   conversationUrl: z
     .union([
       z
@@ -114,6 +139,15 @@ export const orderNoteSchema = z.object({
   version: z.number().int().positive(),
   note: text(4000).min(1, "Write a note first."),
 });
+const printVersion = z.number().int().positive();
+export const itemPrintSchema = z.union([
+  z.strictObject({ version: printVersion, printed: z.boolean() }),
+  z.strictObject({
+    version: printVersion,
+    printedQuantity: z.number().int().min(0).max(10000),
+    partialPercent: z.number().int().min(0).max(100).default(0),
+  }),
+]);
 export const stageSchema = z.object({
   undoVinyl: z.boolean().optional(),
   fulfilmentDate: date,
@@ -121,6 +155,14 @@ export const stageSchema = z.object({
   stage: z.enum(productionStages),
   version: z.number().int().positive(),
   note: text(2000).default(""),
+});
+export const boardMoveSchema = z.strictObject({
+  version: stageSchema.shape.version,
+  stage: z.enum(workStages),
+  anchorId: z.uuid().optional(),
+  placement: z.enum(["before", "after"]).default("after"),
+  noDraftRequired: z.boolean().default(false),
+  fulfilmentDate: date,
 });
 export const paymentSchema = z.object({
   submissionId: z.uuid(),
@@ -154,12 +196,15 @@ export type EnquiryInput = z.infer<typeof enquirySchema>;
 
 export const libraryProductSchema = z.object({
   name: text(120).min(1, "Enter a product name."),
+  defaultPriceCents: cents.nullable().optional(),
+  printMinutes: z.number().int().min(0).max(2147483647).nullable().optional(),
+  requiresVinyl: z.boolean().optional(),
 });
 
 export const libraryVersionSchema = z.strictObject({
   version: z.number().int().positive(),
 });
-export const renameProductSchema = libraryVersionSchema.extend(
+export const editLibraryProductSchema = libraryVersionSchema.extend(
   libraryProductSchema.shape,
 );
 export const approvedPhotosSchema = approvedUploadSchema.extend({

@@ -144,7 +144,10 @@ export function OrderPhotos({
               onPick={setItem}
               choices={[
                 ["", "Whole order"],
-                ...order.items.map((i) => [i.id, i.description] as const),
+                ...order.items.map(
+                  (i, index) =>
+                    [i.id, `${index + 1} · ${i.description}`] as const,
+                ),
               ]}
             />
           </Field>

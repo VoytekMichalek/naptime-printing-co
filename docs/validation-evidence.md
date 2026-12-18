@@ -110,3 +110,58 @@ The selected Playwright journeys for reports, finances, access, library and stud
 The layout sweep used a single signed-in test session and resized eleven views from 320 to 1920 CSS pixels across ten widths. It covered Orders, Customers, Products, both reports, Finances, New order, Users, My account, Documentation and System. The test checked horizontal scrolling, switcher label fit and access controls inside their table. Manual screenshot review also covered customer, order and product details. A preceding version of the sweep repeated sign-in checks on every resize and reached the test rate limit. The revised sweep resizes each loaded page with the rate limit unchanged.
 
 The local /readyz endpoint passed and the unauthenticated report endpoint returned 401. No public deployment, full CI or physical phone test was performed.
+
+## Order entry, printing and Kanban · 18 December 2026
+
+Shared, API and web builds and type checks passed with the pinned toolchain. Targeted ESLint, Prettier, source guardrails and git diff checks passed. A rolled-back migration rehearsal in the isolated database verified printing flags across eight existing and legacy stages, preserved agreed prices and vinyl choices, and enabled vinyl by default for the original First / Last Day Board.
+
+Twenty focused Vitest cases passed across contracts, order-entry, order-crm, production, workflow, finances, board, reports and uploads. The board checks included simultaneous moves, shared priority through a second account, edits in the same column, filtered neighbours and rollback on an invalid destination. An initial ready queue check inherited a card from the preceding case. Each board test now starts with a clean test database.
+
+Thirty Playwright checks passed across enquiries, finances, Kanban, library, order entry, orders, production and studio. The projects used desktop Chromium, mobile Chromium and iPhone WebKit with one worker, zero retries, an isolated PostgreSQL database and test bucket. WebKit used the locally unpacked AVIF libraries. Later checks covered long columns and scrolling during a drag.
+
+The product refresh check passed ten consecutive runs on all three projects with one worker and zero retries. The request barrier held the library refresh until the test verified that the old price was unavailable. Both Kanban checks also passed ten consecutive runs on all three projects under the same settings, including the long-column drag. These repetitions preceded the change to combine pickup and postage jobs in a single ready queue.
+
+```sh
+for run in $(seq 1 10); do
+  CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/order-entry.spec.ts --grep 'waits for current defaults' --output="test-results/order-refresh-$run" || exit 1
+done
+for run in $(seq 1 10); do
+  CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/kanban.spec.ts --output="test-results/board-timing-$run" || exit 1
+done
+```
+
+After the queue change, 27 Playwright checks passed across Kanban, Orders, library, production, reports and studio on the same three projects. A further focused check on each project verified the first populated column was aligned on load, the ready queue was reachable, shared priority survived reload and the filter and individual pickup and shipping labels agreed. The phone projects also exercised the Next column button.
+
+For local use, migrations 202612180004 and 202612180005 applied to the development database on loopback port 55437. Prisma reported the schema current. The rebuilt private CRM returned ready on port 3017, served the Kanban route and required authentication for a board move. These are local checks. Complete CI, image gates and release verification remain with GitHub.
+
+## Active Kanban stages · 18 December 2026
+
+The five active stages now share a desktop row. This supersedes the earlier checks of sideways navigation. The web build and type check, targeted ESLint and Prettier, source guardrails and git diff checks passed. Layout checks at 320, 600, 768, 1024, 1170 and 1440 CSS pixels found no horizontal overflow. At 1024, 1170 and 1440 the columns stayed in one row.
+
+The first mobile handover test checked for the filter button before Orders finished loading. It now waits for the seeded row before opening filters. The corrected journey checks that switching from a filtered list shows active orders, the board excludes both closed stages and completing the last active order leaves its record accessible in All orders.
+
+After the mobile test correction, both drag journeys and the active-stage handover journey passed ten consecutive rounds on desktop Chromium, Pixel 7 Chromium and iPhone 13 WebKit. Each round ran nine checks with one worker and zero retries. This verification preceded the addition of estimated print times.
+
+```sh
+for run in $(seq 1 10); do
+  CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/kanban.spec.ts e2e/orders.spec.ts --grep 'Kanban keeps|dragging down' --output="test-results/active-queues-$run" || exit 1
+done
+```
+
+## Print estimates and partial progress · 18 December 2026
+
+Migration 202612180006 applied to the isolated test database and to the local development database on port 55437. Prisma reported all eight migrations current in development. The private server on port 3017 returned ready and served the same versioned JavaScript asset as the web build. The shared, API and web builds and type checks passed, along with targeted ESLint, Prettier, guardrails and git diff checks.
+
+The selected Vitest run passed 23 tests across ten files on the isolated database and test storage. It checked live estimates, missing and zero times, full and partial quantities, progress corrections, invalid values, version conflicts, smaller redesigns, cancellation, handover and consistent totals across the API.
+
+```sh
+mise exec -- pnpm exec vitest run tests/order-entry.integration.test.ts tests/order-crm.integration.test.ts tests/production.integration.test.ts tests/workflow.integration.test.ts tests/finances.integration.test.ts tests/contracts.test.ts tests/board.integration.test.ts tests/reports.integration.test.ts tests/uploads.integration.test.ts tests/print-pipeline.integration.test.ts
+```
+
+All 42 selected Playwright checks passed with one worker and zero retries on desktop Chromium, Pixel 7 Chromium and iPhone 13 WebKit. The browser journey verified that five pieces at 75 minutes started at 6h 15m. Two completed pieces and two half-printed pieces left 2h 30m after reload. The two lines stayed individually editable until handover. The final run also repeated the active-board width checks with the print total visible.
+
+```sh
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/print-pipeline.spec.ts e2e/order-entry.spec.ts e2e/production.spec.ts e2e/studio.spec.ts e2e/kanban.spec.ts e2e/orders.spec.ts e2e/reports.spec.ts e2e/library.spec.ts e2e/enquiries.spec.ts --output=test-results/print-regression
+```
+
+The temporary local preview runs as the user service naptime-crm-preview.service on 127.0.0.1:3017. Eleven labelled synthetic orders and seven sample products were added only in development. These records affect local order counts, balances, reports and printing estimates. No demo payments or files were created. No full local CI or deployment was run.

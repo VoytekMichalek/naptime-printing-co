@@ -10,13 +10,13 @@ import {
   Scissors,
   Truck,
 } from "lucide-react";
-import { handover, vinyl, type Order } from "@naptime/shared";
+import { handover, statusLabel, vinyl, type Order } from "@naptime/shared";
 import { send, today, useAction } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Field, Modal, ErrorState } from "../../components/ui/primitives";
 import { Calendar } from "../../components/ui/Calendar";
 import { Picker } from "../../components/ui/Picker";
-import { Stage } from "./OrderRow";
+import { OrderStage } from "./OrderRow";
 
 export function Progress({
   order,
@@ -113,7 +113,7 @@ export function StageMenu({ order: o }: { order: Order }) {
           "Change status, currently " +
           (o.stage === "Approved" && o.vinylCut
             ? "Vinyl cut, print pending"
-            : o.stage)
+            : statusLabel(o))
         }
         onClick={() => {
           setValue("");
@@ -121,7 +121,7 @@ export function StageMenu({ order: o }: { order: Order }) {
           setOpen(true);
         }}
       >
-        <Stage stage={o.stage} cut={o.vinylCut} />
+        <OrderStage order={o} />
         <ChevronDown size={16} />
       </button>
       <Modal
@@ -146,11 +146,15 @@ export function StageMenu({ order: o }: { order: Order }) {
                   ? [
                       [
                         back,
-                        o.stage === vinyl
-                          ? "Undo vinyl cutting, keep printed"
-                          : (o.stage === "Cancelled"
-                              ? "Reopen in "
-                              : "Return to ") + back,
+                        o.stage === handover
+                          ? o.fulfilment === "pickup"
+                            ? "Return to Ready for pickup"
+                            : "Return to Ready to ship"
+                          : o.stage === vinyl
+                            ? "Undo vinyl cutting, keep printed"
+                            : (o.stage === "Cancelled"
+                                ? "Reopen in "
+                                : "Return to ") + back,
                       ] as const,
                     ]
                   : []),
@@ -162,7 +166,14 @@ export function StageMenu({ order: o }: { order: Order }) {
           </Field>
           {value === "Design" && o.approvedAt && (
             <p className="text-sm">
-              This clears approval and keeps all previous files.
+              This clears approval and production progress. Previous files stay
+              available.
+            </p>
+          )}
+          {value === "Approved" && o.items.length > 1 && (
+            <p className="text-sm">
+              This clears printing for every item. To undo just one, use
+              Printing on Overview.
             </p>
           )}
           {o.stage === handover && value === back && (
@@ -225,19 +236,6 @@ export function NoDraft({ order: o }: { order: Order }) {
         </Button>
       )}
     </div>
-  );
-}
-export function PrintStep({ order: o }: { order: Order }) {
-  const action = useStage(o);
-  return (
-    <Button
-      className="w-full sm:w-auto"
-      disabled={action.isPending}
-      onClick={() => action.mutate({ stage: "Printed" })}
-    >
-      <Printer size={18} />
-      Mark printed
-    </Button>
   );
 }
 export function HandoverStep({ order: o }: { order: Order }) {

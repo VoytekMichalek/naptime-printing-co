@@ -17,6 +17,7 @@ try {
         name,
         slug,
         category,
+        requiresVinyl: slug === "first-last-day-board",
         sortOrder,
         status: "draft",
         priceMode: "quote",

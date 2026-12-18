@@ -8,7 +8,27 @@ Open Orders and choose New order. Select an existing customer or use Add custome
 
 ## Find work
 
-Search by customer, item, source or order number. In progress hides completed and cancelled orders. Next 7 days includes today. Outstanding shows orders with money owing, excluding enquiries and cancellations. Use Clear filters to start again. Select a column heading to sort. On a phone, open Filters for sorting and more options.
+Each row in Orders shows every item and its quantity. Search by customer, item, source or order number. In progress hides completed and cancelled orders. Next 7 days includes today. Outstanding shows orders with money owing, excluding enquiries and cancellations. Use Clear filters to start again.
+
+Select the Stage heading to sort by production progress, starting with enquiries. Select it again to reverse the order. On a phone, open Filters and choose Stage ↑ or Stage ↓ under Sort orders.
+
+## Check print time
+
+Tap Print time left above the list or Kanban board to see the orders behind the total, earliest due first. It includes confirmed jobs in Design and Approved across all filters. Finishing a piece or recording a percentage reduces the estimate.
+
+The total covers printer time only. It excludes design, cutting and packing. Units without a time are shown separately. Choose Manage product times to fill in missing estimates. Link custom items to a product on Edit order to include them.
+
+## Prioritise orders
+
+Choose Kanban at the top of Orders to see the five active stages. On a computer they sit side by side. On smaller screens they wrap or stack so you can scroll down to see every stage. Search, filters and the amount owing on the board cover active orders only.
+
+Drag a card up or down its column to put the most urgent jobs at the top. On a phone, drag the six dots on the card. You can also tap the dots for Move up and Move down, or focus them and press the up or down arrow key. The studio shares the saved order of cards. Sorting the List leaves these priorities alone.
+
+To change stage, drag the card to another column or tap the dots and choose a stage. Review the change before confirming. Open the order to approve a draft or record printing progress for each item. A partly printed order stays in Approved.
+
+Use the dots or open the order to record shipping, pickup or cancellation. The card leaves the board. Choose All orders to see the full list, including completed and cancelled orders.
+
+Look in Awaiting vinyl cutting for printed jobs that still need vinyl. Ready for pickup or shipping brings finished jobs together in one queue. Each card says Ready for pickup or Ready to ship so you can see what to do next.
 
 ## Check the money
 

@@ -18,7 +18,7 @@ export const test = base.extend({
   page: async ({ page }, use) => {
     const db = database();
     await db.$executeRawUnsafe(
-      'TRUNCATE "SupplyOrder", "Activity", "Payment", "Asset", "OrderItem", "Order", "Enquiry", "Customer", "Product", "Publication", "AuditEvent", "RegistrationGrant", "Passkey", "Session", "AuthAccount", "Verification", "User", "Setup" RESTART IDENTITY CASCADE',
+      'TRUNCATE "OrderSource", "SupplyOrder", "Activity", "Payment", "Asset", "OrderItem", "Order", "Enquiry", "Customer", "Product", "Publication", "AuditEvent", "RegistrationGrant", "Passkey", "Session", "AuthAccount", "Verification", "User", "Setup" RESTART IDENTITY CASCADE',
     );
     await db.$disconnect();
     if (process.env.CRM_ONLY !== "1")

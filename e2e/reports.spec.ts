@@ -162,7 +162,7 @@ test("trace cash, compare periods, export and open production orders", async ({
   ).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot("operations");
-  await page.getByRole("button", { name: /Printed, awaiting vinyl/ }).click();
+  await page.getByRole("button", { name: /Awaiting vinyl cutting/ }).click();
   await page
     .getByRole("dialog")
     .getByRole("link", { name: /Penny Roberts/ })

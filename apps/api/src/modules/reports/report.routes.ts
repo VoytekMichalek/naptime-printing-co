@@ -3,6 +3,7 @@ import { totals, type ReportData } from "@naptime/shared";
 import { prisma } from "../../lib/db.js";
 import { orderReference } from "../orders/order.service.js";
 import { stageOf } from "../orders/stages.js";
+import { printWork } from "../orders/printing.js";
 
 const brisbane = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Australia/Brisbane",
@@ -31,7 +32,10 @@ reportRouter.get("/", async (_req, res) => {
           items: {
             select: {
               productId: true,
-              product: { select: { name: true } },
+              product: { select: { name: true, printMinutes: true } },
+              printed: true,
+              partialQuantity: true,
+              partialPercent: true,
               description: true,
               quantity: true,
               unitPriceCents: true,
@@ -63,6 +67,7 @@ reportRouter.get("/", async (_req, res) => {
         o.postageCents,
         o.payments,
       );
+      const stage = stageOf(o);
       return {
         id: o.id,
         reference: orderReference(o.number),
@@ -71,7 +76,8 @@ reportRouter.get("/", async (_req, res) => {
         opened: brisbane.format(o.createdAt),
         dueDate: o.dueDate,
         fulfilmentDate: o.fulfilmentDate,
-        stage: stageOf(o),
+        stage,
+        printWork: printWork(stage, o.items),
         payments: o.payments,
         totalCents,
         balanceCents,

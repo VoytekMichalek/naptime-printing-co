@@ -1,5 +1,7 @@
 import { progressState, type StepState } from "./progressState";
-import { VinylStep, HandoverStep, PrintStep, StartDesign } from "./Progress";
+import { PrintStep } from "./PrintStep";
+import { estimate as timeLeft, missingEstimates } from "../../lib/printTime";
+import { VinylStep, HandoverStep, StartDesign } from "./Progress";
 import { Link } from "react-router-dom";
 import { type ReactNode } from "react";
 import { ArrowUpRight, UserRound, PackageCheck, Check } from "lucide-react";
@@ -15,6 +17,7 @@ import { dateLabel } from "../../lib/dates";
 import { Design } from "./Production";
 import { OrderPhotos } from "./OrderPhotos";
 import { OrderNotes } from "./OrderExtras";
+import { OverviewPayments } from "./PaymentForm";
 
 function Step({
   number,
@@ -128,14 +131,24 @@ export function OrderOverview({ order: o }: { order: Order }) {
           )}
         </Step>
         <Step number={3} title="Printing" status={state(2)}>
+          {o.printWork.remainingUnits > 0 && (
+            <p className="mb-3 text-sm text-[#695e78]">
+              Print time left · <strong>{timeLeft(o.printWork)}</strong>
+              {o.printWork.unknownUnits > 0 &&
+                " · " + missingEstimates(o.printWork.unknownUnits)}
+            </p>
+          )}
           {index < 1 ? (
             <p className="text-sm text-[#766b86]">
               Confirm approval before printing.
             </p>
-          ) : index === 1 ? (
-            <PrintStep order={o} />
           ) : (
-            <OrderPhotos category="finished" order={o} />
+            <div className="space-y-4">
+              {!complete && <PrintStep order={o} />}
+              {o.items.some(
+                (item) => item.printedQuantity || item.partialPercent,
+              ) && <OrderPhotos category="finished" order={o} />}
+            </div>
           )}
         </Step>
         {cutting && (
@@ -171,7 +184,9 @@ export function OrderOverview({ order: o }: { order: Order }) {
                     : state(3) === "done"
                       ? "Finish printing"
                       : "Finish printing and vinyl cutting"
-                  : "Mark the order printed"}{" "}
+                  : o.items.length > 1
+                    ? "Mark every item printed"
+                    : "Mark the order printed"}{" "}
                 to record {o.fulfilment === "pickup" ? "pickup" : "shipping"}.
               </p>
             )}
@@ -181,6 +196,7 @@ export function OrderOverview({ order: o }: { order: Order }) {
         </Step>
       </Panel>
       <aside className="grid min-w-0 gap-4 xl:gap-5">
+        <OverviewPayments order={o} />
         <div
           id="order-notes"
           tabIndex={-1}

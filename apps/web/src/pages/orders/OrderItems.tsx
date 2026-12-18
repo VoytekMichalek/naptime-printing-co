@@ -21,6 +21,15 @@ export const blankItem = {
   unitPriceCents: 0,
   requiresVinyl: false,
 };
+export function productItem(product: LibraryProduct) {
+  return {
+    ...blankItem,
+    productId: product.id,
+    description: product.name,
+    unitPriceCents: product.defaultPriceCents ?? 0,
+    requiresVinyl: product.requiresVinyl,
+  };
+}
 
 type OrderForm = UseFormReturn<
   z.input<typeof newOrderSchema>,
@@ -42,6 +51,16 @@ export function OrderItems({
     const before = items[i];
     if (!before) return;
     const previous = library.data?.find((p) => p.id === before.productId);
+    // Linking a saved line files it in the library without changing the job.
+    if (!before.id && before.productId !== product?.id) {
+      const defaults = product ? productItem(product) : blankItem;
+      if (
+        product?.defaultPriceCents != null ||
+        before.unitPriceCents === previous?.defaultPriceCents
+      )
+        form.setValue(`items.${i}.unitPriceCents`, defaults.unitPriceCents);
+      form.setValue(`items.${i}.requiresVinyl`, defaults.requiresVinyl);
+    }
     form.setValue(`items.${i}.productId`, product?.id ?? null);
     if (
       product &&
@@ -59,6 +78,7 @@ export function OrderItems({
         const original = order.items[i];
         return (
           !original ||
+          item.id !== original.id ||
           item.quantity !== original.quantity ||
           item.description !== original.description ||
           item.personalisation !== original.personalisation ||
@@ -177,14 +197,15 @@ export function OrderItems({
               error={errors.items?.[i]?.unitPriceCents?.message}
             >
               <Input
+                key={items[i]?.productId ?? "custom"}
                 type="number"
                 inputMode="decimal"
                 min="0"
                 step="0.01"
                 placeholder="0.00"
                 defaultValue={
-                  field.unitPriceCents
-                    ? (field.unitPriceCents / 100).toFixed(2)
+                  items[i]?.unitPriceCents
+                    ? (items[i].unitPriceCents / 100).toFixed(2)
                     : ""
                 }
                 onChange={(e) =>

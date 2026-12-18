@@ -6,7 +6,7 @@ Choose Finances from the menu. Leave the period on All time or pick a month, thi
 
 Choose Record payment, then search for a customer or order number. Enter the deposit or payment you received, or tap Use balance to fill the outstanding amount. Check the date, add an optional reference and save.
 
-A payment saved on an order already appears here. Enter it only once. Tap a payment to open the order, record a refund or reverse an incorrect entry. The studio keeps the original and the correction. No money moves through the app.
+You can also use Record payment above Notes on the order’s Overview. It appears in Finances automatically. Enter each payment only once. Tap a payment in Finances to open the order, record a refund or reverse an incorrect entry. The studio keeps the original and the correction. No money moves through the app.
 
 ## Log a supply purchase
 

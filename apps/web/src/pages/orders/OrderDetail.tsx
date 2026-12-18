@@ -13,7 +13,7 @@ import {
 } from "../../components/ui/primitives";
 import { ChevronLeft, MessageSquareText } from "lucide-react";
 import { dateLabel, timestamp, activityDetail } from "../../lib/dates";
-import { Stage } from "./OrderRow";
+import { OrderStage } from "./OrderRow";
 import { OrderForm } from "./OrderForm";
 import { Payments } from "./Payments";
 import { OrderFiles } from "./OrderFiles";
@@ -45,7 +45,9 @@ export function OrderDetail() {
     <div className={editing ? "mx-auto max-w-4xl" : ""}>
       <div className="mb-4 flex items-center justify-between">
         <Link
-          to="/orders"
+          to={
+            params.get("view") === "kanban" ? "/orders?view=kanban" : "/orders"
+          }
           className="inline-flex items-center text-sm text-[#6950ac]"
         >
           <ChevronLeft size={16} /> Orders
@@ -69,11 +71,7 @@ export function OrderDetail() {
         }
       >
         <div className="flex flex-wrap items-center gap-3">
-          {editing ? (
-            <Stage stage={o.stage} cut={o.vinylCut} />
-          ) : (
-            <StageMenu order={o} />
-          )}
+          {editing ? <OrderStage order={o} /> : <StageMenu order={o} />}
           <Button variant="outline" onClick={() => setEditing(!editing)}>
             {editing ? "Back to order" : "Edit order"}
           </Button>

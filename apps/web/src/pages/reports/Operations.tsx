@@ -5,12 +5,15 @@ import {
   money,
   offsetDate,
   sum,
-  vinyl,
+  awaitingVinyl,
+  readyForHandover,
+  workStage,
   type Report,
   type ReportData,
   type ReportOrder,
 } from "@naptime/shared";
 import { Panel } from "../../components/ui/primitives";
+import { estimate, pipeline, missingEstimates } from "../../lib/printTime";
 import { dateLabel } from "../../lib/dates";
 import { Drill, Ranking, Stat, orderRow, dateSpan, type Detail } from "./parts";
 import { Trend } from "./Trend";
@@ -19,30 +22,16 @@ function workload(data: ReportData, day: string) {
   const open = data.orders
     .filter((o) => confirmed(o) && o.stage !== handover)
     .sort((a, b) => (a.dueDate || "z").localeCompare(b.dueDate || "z"));
+  const work = pipeline(open);
   const week = offsetDate(day, 6);
   const due = open.filter(
     (o) => o.dueDate && o.dueDate >= day && o.dueDate <= week,
   );
   const late = open.filter((o) => o.dueDate && o.dueDate < day);
   const enquiries = data.orders.filter((o) => o.stage === "Enquiry");
-  const stages = [
-    ["Design", open.filter((o) => o.stage === "Design")],
-    ["Approved", open.filter((o) => o.stage === "Approved")],
-    [
-      "Printed, awaiting vinyl",
-      open.filter(
-        (o) => o.stage === "Printed" && o.items.some((i) => i.requiresVinyl),
-      ),
-    ],
-    [
-      "Ready for handover",
-      open.filter(
-        (o) =>
-          o.stage === vinyl ||
-          (o.stage === "Printed" && !o.items.some((i) => i.requiresVinyl)),
-      ),
-    ],
-  ] as const;
+  const stages = ["Design", "Approved", awaitingVinyl, readyForHandover].map(
+    (label) => [label, open.filter((o) => workStage(o) === label)] as const,
+  );
   const groups = [
     ["Overdue", late],
     ["Due in the next 7 days", due],
@@ -53,6 +42,10 @@ function workload(data: ReportData, day: string) {
       <h2>Production today</h2>
       <p className="report-caption">
         All dates · {open.length} orders in progress
+      </p>
+      <p className="my-3 text-sm">
+        Print time left · <strong>{estimate(work)}</strong>
+        {work.unknownUnits > 0 && " · " + missingEstimates(work.unknownUnits)}
       </p>
       {stages.map(([label, orders]) => (
         <Drill

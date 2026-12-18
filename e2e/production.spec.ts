@@ -92,7 +92,20 @@ test("approves multiple designs, cuts before printing and manages linked product
     path: testInfo.outputPath("cut-first.png"),
     fullPage: true,
   });
-  await button("Mark printed").click();
+  await button("Mark printed for item 1").click();
+  await expect(page.getByText("1 of 2 items printed")).toBeVisible();
+  await page.reload();
+  await expect(button("Undo printing for item 1")).toBeVisible();
+  await expect(progress.locator('[aria-current="step"]')).toHaveText("Printed");
+  await expect(button("Mark picked up")).toHaveCount(0);
+  await fits();
+  await button("Mark printed for item 2").click();
+  await expect(button("Mark picked up")).toBeVisible();
+  await button("Undo printing for item 1").click();
+  await expect(page.getByText("1 of 2 items printed")).toBeVisible();
+  await expect(button("Mark picked up")).toHaveCount(0);
+  await expect(button("Undo printing for item 2")).toBeVisible();
+  await button("Mark printed for item 1").click();
   await expect(button("Mark picked up")).toBeVisible();
   await expect(progress.locator('[data-state="done"]')).toHaveCount(4);
   await button("Edit approval").click();
@@ -109,7 +122,8 @@ test("approves multiple designs, cuts before printing and manages linked product
   await expect(dialog).toBeHidden();
   await expect(page.locator("#step-2 img")).toHaveCount(3);
   await expect(button("Mark vinyl cut")).toBeVisible();
-  await expect(button("Mark printed")).toBeVisible();
+  await expect(button("Mark printed for item 1")).toBeVisible();
+  await expect(button("Mark printed for item 2")).toBeVisible();
   await button("Files").click();
   await expect(
     page

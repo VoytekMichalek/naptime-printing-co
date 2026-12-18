@@ -235,7 +235,17 @@ it("requires the vinyl milestone only for marked orders and saves the handover d
     await stage("Vinyl cut", 409);
     await stage("Approved", 200, { noDraftRequired: true });
     if (!requiresVinyl) await stage("Vinyl cut", 409);
-    await stage("Printed");
+    await stage("Printed", 409);
+    for (const [index, line] of order.items.entries()) {
+      const result = await c
+        .put(path + "/items/" + line.id + "/print", {
+          version,
+          printed: true,
+        })
+        .expect(200);
+      version++;
+      expect(result.body.stage).toBe(index === 0 ? "Approved" : "Printed");
+    }
     const date = { fulfilmentDate: "2026-12-19" };
     if (requiresVinyl) await stage("Shipped / Picked Up", 409, date);
     await stage("Vinyl cut", requiresVinyl ? 200 : 409);

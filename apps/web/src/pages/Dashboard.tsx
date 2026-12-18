@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import type { OrderSummary } from "@naptime/shared";
-import { money } from "@naptime/shared";
+import { money, statusLabel } from "@naptime/shared";
 import { api, today } from "../lib/api";
 import {
   Heading,
@@ -70,7 +70,7 @@ export function Dashboard() {
                   </p>
                 </div>
                 <div className="text-right">
-                  <Pill>{o.stage}</Pill>
+                  <Pill>{statusLabel(o)}</Pill>
                   <p
                     className={
                       "mt-2 text-xs " +

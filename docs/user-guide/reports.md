@@ -30,4 +30,6 @@ Completed orders use the shipping or pickup date. Turnaround counts calendar day
 
 Tap a product or source to see the orders behind it. Products are grouped by the linked product or, for custom items, their description. Product value excludes postage.
 
-Production today shows all current confirmed work, including printed items awaiting vinyl cutting. Tap a stage, overdue count or upcoming deadline to open those orders. Enquiries appear separately. These live counts stay the same when you change the report dates.
+Production today shows all current confirmed work. Awaiting vinyl cutting covers printed orders that still need cutting. Ready for pickup or shipping includes all jobs that have finished production. Tap a stage, overdue count or upcoming deadline to open those orders. Enquiries appear separately. These live counts stay the same when you change the report dates.
+
+Print time left uses the latest product estimates and the amount still to print on confirmed jobs. Units without estimates are counted separately. Open Orders and tap Print time left for the breakdown by order.

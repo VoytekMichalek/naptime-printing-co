@@ -1,16 +1,21 @@
 import {
   productionLabel,
+  printChange,
   stageOf,
   approvedStage,
   stageChange,
 } from "./stages.js";
 import { Router } from "express";
+import { moveCard } from "./board.js";
+import { printedQuantity, printWork } from "./printing.js";
 import { z } from "zod";
 import {
   totals,
   orderSchema,
   newOrderSchema,
   orderNoteSchema,
+  itemPrintSchema,
+  boardMoveSchema,
   stageSchema,
   approvalSchema,
   paymentSchema,
@@ -53,6 +58,8 @@ orderRouter.get("/", async (req, res) => {
     select: {
       id: true,
       number: true,
+      version: true,
+      boardPosition: true,
       createdAt: true,
       source: true,
       stage: true,
@@ -65,7 +72,16 @@ orderRouter.get("/", async (req, res) => {
       customer: { select: { name: true } },
       items: {
         orderBy: { position: "asc" },
-        select: { description: true, quantity: true, unitPriceCents: true },
+        select: {
+          description: true,
+          quantity: true,
+          unitPriceCents: true,
+          printed: true,
+          partialQuantity: true,
+          partialPercent: true,
+          product: { select: { printMinutes: true } },
+          requiresVinyl: true,
+        },
       },
       payments: { select: { amountCents: true } },
       assets: {
@@ -94,19 +110,26 @@ orderRouter.get("/", async (req, res) => {
         _count,
         approvedAssetId,
         ...row
-      }) => ({
-        ...row,
-        stage: stageOf({ stage: row.stage, approvedAssetId }),
-        reference: orderReference(number),
-        items: items.map(({ description, quantity }) => ({
-          description,
-          quantity,
-        })),
-        ...totals(items, postageCents, payments),
-        noteCount: _count.activities + Number(Boolean(notes)),
-        photoCount: _count.assets,
-        thumbnailId: assets[0]?.id ?? null,
-      }),
+      }) => {
+        const stage = stageOf({ stage: row.stage, approvedAssetId });
+        return {
+          ...row,
+          stage,
+          printWork: printWork(stage, items),
+          reference: orderReference(number),
+          partialPrints: items.filter((i) => i.partialPercent > 0).length,
+          printedCount: items.reduce((sum, i) => sum + printedQuantity(i), 0),
+          needsVinyl: items.some((i) => i.requiresVinyl),
+          items: items.map(({ description, quantity }) => ({
+            description,
+            quantity,
+          })),
+          ...totals(items, postageCents, payments),
+          noteCount: _count.activities + Number(Boolean(notes)),
+          photoCount: _count.assets,
+          thumbnailId: assets[0]?.id ?? null,
+        };
+      },
     ),
   );
 });
@@ -119,6 +142,13 @@ orderRouter.post("/", async (req, res) =>
       ),
     ),
 );
+orderRouter.get("/sources", async (_req, res) => {
+  const sources = await prisma.orderSource.findMany({
+    select: { name: true },
+    orderBy: { name: "asc" },
+  });
+  res.json(sources.map((source) => source.name));
+});
 orderRouter.get("/:id", async (req, res) =>
   res.json(await loadOrder(z.uuid().parse(req.params.id))),
 );
@@ -140,6 +170,43 @@ orderRouter.post("/:id/notes", async (req, res) => {
   });
   res.status(201).json(await loadOrder(id));
 });
+orderRouter.put("/:id/board", async (req, res) => {
+  const id = z.uuid().parse(req.params.id);
+  await moveCard(id, boardMoveSchema.parse(req.body), res.locals.user.id);
+  res.json({ ok: true });
+});
+orderRouter.put("/:id/items/:itemId/print", async (req, res) => {
+  const id = z.uuid().parse(req.params.id);
+  const itemId = z.uuid().parse(req.params.itemId);
+  const input = itemPrintSchema.parse(req.body);
+  await prisma.$transaction(async (tx) => {
+    const order = await lockOrder(tx, id, input.version);
+    const changes = printChange(order, itemId, input);
+    await tx.order.update({
+      where: { id },
+      data: { ...changes, version: { increment: 1 } },
+    });
+    const index = order.items.findIndex((i) => i.id === itemId);
+    const item = order.items[index]!;
+    const progress = (state: {
+      printed: boolean;
+      partialQuantity: number;
+      partialPercent: number;
+    }) =>
+      printedQuantity({ ...state, quantity: item.quantity }) +
+      " of " +
+      item.quantity +
+      (state.partialPercent ? " + " + state.partialPercent + "%" : "");
+    await activity(
+      tx,
+      id,
+      res.locals.user.id,
+      "Printing",
+      `Updated item ${index + 1} · ${item.description} · ${progress(item)} → ${progress(changes.items.update.data)} printed`,
+    );
+  });
+  res.json(await loadOrder(id));
+});
 orderRouter.post("/:id/stage", async (req, res) => {
   const id = z.uuid().parse(req.params.id);
   const input = stageSchema.parse(req.body);
@@ -148,7 +215,12 @@ orderRouter.post("/:id/stage", async (req, res) => {
     const changes = stageChange(order, input);
     await tx.order.update({
       where: { id },
-      data: { ...changes, version: { increment: 1 } },
+      data: {
+        ...changes,
+        boardPosition:
+          changes.stage === stageOf(order) ? order.boardPosition : null,
+        version: { increment: 1 },
+      },
     });
     await activity(
       tx,
