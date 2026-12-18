@@ -68,6 +68,13 @@ try {
     ]);
   const user = randomUUID(),
     token = randomUUID();
+  assert(
+    sql('SELECT count(*) FROM "Product";').match(/\n\s*6\n/) &&
+      sql('SELECT count(*) FROM "Order";').match(/\n\s*0\n/) &&
+      sql('SELECT count(*) FROM "Customer";').match(/\n\s*0\n/),
+    "Expected the six product drafts and an empty CRM on first startup",
+  );
+  sql('INSERT INTO "Setup" (id, "completedAt") VALUES (1, now());');
   sql(
     `INSERT INTO "User" (id,name,email,role,state,"createdAt","updatedAt") VALUES ('${user}','Smoke Maker','smoke@example.test','admin','active',now(),now()); INSERT INTO "Session" (id,token,"userId","expiresAt","createdAt","updatedAt") VALUES ('${randomUUID()}','${token}','${user}',now()+interval '1 hour',now(),now());`,
   );
@@ -84,9 +91,14 @@ try {
   });
   assert(system.ok, "Authenticated System failed");
   const info = await system.json();
+  const baked = JSON.parse(
+    docker(["exec", app, "cat", "/app/build-info.json"]),
+  );
   assert(
-    info.version && info.tag && info.commit && info.builtAt,
-    "Build identity missing",
+    ["version", "tag", "commit", "builtAt"].every(
+      (k) => info[k] && info[k] === baked[k],
+    ),
+    "System must match the image build identity",
   );
   const before = docker(["logs", app]);
   await fetch(url + "/readyz");
@@ -104,7 +116,14 @@ try {
   ])
     assert(!before.includes(value), "Secret appeared in logs");
   h.stop(app);
-  const current = h.run(image, env, ["-p", "127.0.0.1::4017"], "current");
+  sql(`UPDATE "User" SET state='deleted' WHERE id='${user}';`);
+  const { FIRST_USER_TOKEN: _setup, ...configured } = env;
+  const current = h.run(
+    image,
+    configured,
+    ["-p", "127.0.0.1::4017"],
+    "current",
+  );
   await waitFor(
     async () => (await fetch(h.url(current, 4017) + "/readyz")).ok,
     "current database restart",
@@ -112,6 +131,13 @@ try {
   assert(
     sql('SELECT count(*) FROM "User";').includes("1"),
     "Restart lost existing user",
+  );
+  const status = await (
+    await fetch(h.url(current, 4017) + "/api/access/status")
+  ).json();
+  assert(
+    status.bootstrapAvailable === false && status.bootstrapConfigured === false,
+    "Completed setup reopened after user deletion or restart without a token",
   );
   h.stop(current);
   const migrations = join(h.folder, "migrations");
@@ -139,6 +165,11 @@ try {
   assert(
     sql('SELECT count(*) FROM "ImageSmokeMarker";').includes("0"),
     "Pending migration was not applied",
+  );
+  assert(
+    (await (await fetch(h.url(pending, 4017) + "/api/access/status")).json())
+      .bootstrapAvailable === false,
+    "Restoring the setup token reopened completed setup",
   );
   h.stop(pending);
   sql(

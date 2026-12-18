@@ -1,5 +1,6 @@
-import { choose } from "./fixtures";
-import { test, expect, environment, database } from "./fixtures";
+import { existsSync, readFileSync } from "node:fs";
+import { choose, test, expect, environment, database } from "./fixtures";
+import { timestamp } from "../apps/web/src/lib/dates";
 test("passkey bootstrap, invitation, spare key, last-key protection and sign-in", async ({
   page,
   context,
@@ -15,6 +16,17 @@ test("passkey bootstrap, invitation, spare key, last-key protection and sign-in"
     automaticPresenceSimulation: true,
   };
   const first = await cdp.send("WebAuthn.addVirtualAuthenticator", { options });
+  const bootstrap = () =>
+    page.request.post("/api/access/bootstrap", {
+      headers: { Origin: "http://localhost:3019" },
+      data: {
+        name: "Test Maker",
+        email: "maker@example.test",
+        token: environment().FIRST_USER_TOKEN,
+      },
+    });
+  // Leave the first passkey request unfinished, then retry through the UI.
+  expect((await bootstrap()).status()).toBe(200);
   await page.goto("/admin/");
   await page
     .getByRole("button", { name: "Set up the first administrator" })
@@ -35,6 +47,22 @@ test("passkey bootstrap, invitation, spare key, last-key protection and sign-in"
   await expect(
     page.getByRole("heading", { name: "Orders", exact: true }),
   ).toBeVisible();
+  expect((await bootstrap()).status()).toBe(409);
+  if (existsSync("build-info.json")) {
+    const info = JSON.parse(readFileSync("build-info.json", "utf8"));
+    await page.goto("/admin/system");
+    for (const [label, value] of [
+      ["Version", info.version],
+      ["Release Tag", info.tag],
+      ["Build Commit", info.commit],
+      ["Build Time", timestamp(info.builtAt)],
+    ]) {
+      const field = page
+        .locator(".system-details > div")
+        .filter({ hasText: label });
+      await expect(field.locator("dd")).toHaveText(value);
+    }
+  }
   await page.goto("/admin/account");
   await cdp.send("WebAuthn.removeVirtualAuthenticator", first);
   const spare = await cdp.send("WebAuthn.addVirtualAuthenticator", { options });
@@ -66,9 +94,17 @@ test("passkey bootstrap, invitation, spare key, last-key protection and sign-in"
   const link = page.getByLabel("Private invitation link");
   await expect(link).toBeVisible();
   const url = await link.inputValue();
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copy invitation" }).click();
+  await expect(
+    page.getByText("Invitation copied", { exact: true }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
   await context.clearCookies();
   await cdp.send("WebAuthn.removeVirtualAuthenticator", spare);
-  await cdp.send("WebAuthn.addVirtualAuthenticator", { options });
+  const second = await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options,
+  });
   await page.goto(url);
   await page
     .getByRole("button", { name: "Create passkey", exact: true })
@@ -97,6 +133,23 @@ test("passkey bootstrap, invitation, spare key, last-key protection and sign-in"
   expect(
     await db.user.count({ where: { state: "active", role: "admin" } }),
   ).toBe(2);
+  await person
+    .getByRole("button", { name: "Reset access", exact: true })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Confirm" })
+    .click();
+  await expect(link).toBeVisible();
+  const replacement = await link.inputValue();
+  expect(replacement).not.toBe(url);
+  const original = await db.user.findUniqueOrThrow({
+    where: { email: "maker@example.test" },
+  });
+  expect(original.state).toBe("recovering");
+  expect(await db.passkey.count({ where: { userId: original.id } })).toBe(0);
+  expect(await db.session.count({ where: { userId: original.id } })).toBe(0);
+  await page.getByRole("button", { name: "Close dialog" }).click();
   await db.$disconnect();
   if (await page.getByRole("button", { name: "Toggle menu" }).isVisible())
     await page.getByRole("button", { name: "Toggle menu" }).click();
@@ -107,6 +160,16 @@ test("passkey bootstrap, invitation, spare key, last-key protection and sign-in"
   ).toBeVisible();
   expect((await page.request.get("/api/admin/orders")).status()).toBe(401);
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Orders", exact: true }),
+  ).toBeVisible();
+  await context.clearCookies();
+  await cdp.send("WebAuthn.removeVirtualAuthenticator", second);
+  await cdp.send("WebAuthn.addVirtualAuthenticator", { options });
+  await page.goto(replacement);
+  await page
+    .getByRole("button", { name: "Create passkey", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Orders", exact: true }),
   ).toBeVisible();
