@@ -1,4 +1,9 @@
-import { stageOf, approvedStage, stageChange } from "./stages.js";
+import {
+  productionLabel,
+  stageOf,
+  approvedStage,
+  stageChange,
+} from "./stages.js";
 import { Router } from "express";
 import { z } from "zod";
 import {
@@ -52,6 +57,7 @@ orderRouter.get("/", async (req, res) => {
       source: true,
       stage: true,
       approvedAssetId: true,
+      vinylCut: true,
       dueDate: true,
       fulfilment: true,
       postageCents: true,
@@ -149,7 +155,7 @@ orderRouter.post("/:id/stage", async (req, res) => {
       id,
       res.locals.user.id,
       "Status",
-      `${stageOf(order)} → ${input.stage}${input.stage === "Approved" && input.noDraftRequired ? " (no draft required)" : ""}${input.note ? " — " + input.note : ""}`,
+      `${productionLabel(stageOf(order), order.vinylCut)} → ${productionLabel(changes.stage, "vinylCut" in changes ? Boolean(changes.vinylCut) : order.vinylCut)}${input.stage === "Approved" && input.noDraftRequired ? " (no draft required)" : ""}${input.note ? " — " + input.note : ""}`,
     );
   });
   res.json(await loadOrder(id));
@@ -159,24 +165,26 @@ orderRouter.post("/:id/approval", async (req, res) => {
   const input = approvalSchema.parse(req.body);
   await prisma.$transaction(async (tx) => {
     const order = await lockOrder(tx, id, input.version);
-    const asset = order.assets.find(
-      (a) => a.id === input.assetId && a.category === "draft",
-    );
-    if (
-      !asset ||
-      order.assets.some(
-        (a) => a.groupId === asset.groupId && a.version > asset.version,
-      )
-    )
-      throw new HttpError(
-        400,
-        "Choose the latest version of a draft from this order.",
+    const assets = [input.assetId, ...input.additionalAssetIds].map((id) => {
+      const asset = order.assets.find(
+        (a) => a.id === id && a.category === "draft",
       );
+      if (
+        !asset ||
+        order.assets.some(
+          (a) => a.groupId === asset.groupId && a.version > asset.version,
+        )
+      )
+        throw new HttpError(
+          400,
+          "Choose the latest version of a draft from this order.",
+        );
+      return asset;
+    });
     await tx.order.update({
       where: { id },
       data: {
-        ...approvedStage(order, asset.id),
-        approvedAssetId: asset.id,
+        ...approvedStage(order, input.assetId, input.additionalAssetIds),
         approvedAt: input.approvedAt,
         approvalNote: input.note,
         version: { increment: 1 },
@@ -187,7 +195,7 @@ orderRouter.post("/:id/approval", async (req, res) => {
       id,
       res.locals.user.id,
       "Approval",
-      `${asset.originalName} v${asset.version} approved ${input.approvedAt}. ${input.note}`,
+      `${assets.map((a) => a.originalName + " v" + a.version).join(", ")} approved ${input.approvedAt}. ${input.note}`,
     );
   });
   res.json(await loadOrder(id));

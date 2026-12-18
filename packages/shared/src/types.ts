@@ -115,6 +115,8 @@ export type Order = {
   fulfilmentDate: string | null;
   version: number;
   approvedAssetId: string | null;
+  additionalApprovedAssetIds: string[];
+  vinylCut: boolean;
   approvedAt: string | null;
   approvalNote: string;
   payments: Payment[];
@@ -136,6 +138,7 @@ export type OrderSummary = Pick<
   | "source"
   | "dueDate"
   | "stage"
+  | "vinylCut"
   | "fulfilment"
   | "totalCents"
   | "balanceCents"
@@ -192,3 +195,11 @@ export type ProductHistory = LibraryProduct & {
     items: Pick<OrderItem, "description" | "quantity" | "personalisation">[];
   }[];
 };
+
+export function approvedIds(
+  order: Pick<Order, "approvedAssetId" | "additionalApprovedAssetIds">,
+) {
+  return order.approvedAssetId
+    ? [order.approvedAssetId, ...order.additionalApprovedAssetIds]
+    : [];
+}

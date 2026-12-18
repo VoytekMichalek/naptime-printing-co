@@ -115,6 +115,7 @@ export const orderNoteSchema = z.object({
   note: text(4000).min(1, "Write a note first."),
 });
 export const stageSchema = z.object({
+  undoVinyl: z.boolean().optional(),
   fulfilmentDate: date,
   noDraftRequired: z.boolean().default(false),
   stage: z.enum(productionStages),
@@ -131,6 +132,7 @@ export const paymentSchema = z.object({
   version: z.number().int().positive(),
 });
 export const approvalSchema = z.object({
+  additionalAssetIds: z.array(z.uuid()).max(99).default([]),
   assetId: z.uuid(),
   approvedAt: dateSchema,
   note: text(1000).min(1),
@@ -152,4 +154,18 @@ export type EnquiryInput = z.infer<typeof enquirySchema>;
 
 export const libraryProductSchema = z.object({
   name: text(120).min(1, "Enter a product name."),
+});
+
+export const libraryVersionSchema = z.strictObject({
+  version: z.number().int().positive(),
+});
+export const renameProductSchema = libraryVersionSchema.extend(
+  libraryProductSchema.shape,
+);
+export const approvedPhotosSchema = approvedUploadSchema.extend({
+  mode: z.enum(["append", "replace"]),
+  itemIds: z
+    .array(z.union([z.uuid(), z.literal("order").transform(() => null)]))
+    .min(1)
+    .max(10),
 });

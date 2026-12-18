@@ -3,7 +3,13 @@ import { VinylStep, HandoverStep, PrintStep, StartDesign } from "./Progress";
 import { Link } from "react-router-dom";
 import { type ReactNode } from "react";
 import { ArrowUpRight, UserRound, PackageCheck, Check } from "lucide-react";
-import { handover, vinyl, type Order, money } from "@naptime/shared";
+import {
+  approvedIds,
+  handover,
+  vinyl,
+  type Order,
+  money,
+} from "@naptime/shared";
 import { Panel } from "../../components/ui/primitives";
 import { dateLabel } from "../../lib/dates";
 import { Design } from "./Production";
@@ -118,7 +124,7 @@ export function OrderOverview({ order: o }: { order: Order }) {
                 : "Reopen the order to continue."}
             </p>
           ) : (
-            <Design key={o.approvedAssetId ?? "none"} order={o} />
+            <Design key={approvedIds(o).join(",")} order={o} />
           )}
         </Step>
         <Step number={3} title="Printing" status={state(2)}>
@@ -136,8 +142,8 @@ export function OrderOverview({ order: o }: { order: Order }) {
           <Step number={4} title="Vinyl cutting" status={state(3)}>
             <VinylStep
               order={o}
-              ready={o.stage === "Printed"}
-              done={index >= 3}
+              ready={index >= 1 && state(3) !== "done"}
+              done={state(3) === "done"}
             />
           </Step>
         )}
@@ -162,7 +168,9 @@ export function OrderOverview({ order: o }: { order: Order }) {
                 {cutting
                   ? index === 2
                     ? "Finish vinyl cutting"
-                    : "Finish printing and vinyl cutting"
+                    : state(3) === "done"
+                      ? "Finish printing"
+                      : "Finish printing and vinyl cutting"
                   : "Mark the order printed"}{" "}
                 to record {o.fulfilment === "pickup" ? "pickup" : "shipping"}.
               </p>

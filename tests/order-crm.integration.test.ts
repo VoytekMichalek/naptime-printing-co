@@ -232,8 +232,9 @@ it("requires the vinyl milestone only for marked orders and saves the handover d
       }
       return result.body;
     };
-    await stage("Approved", 200, { noDraftRequired: true });
     await stage("Vinyl cut", 409);
+    await stage("Approved", 200, { noDraftRequired: true });
+    if (!requiresVinyl) await stage("Vinyl cut", 409);
     await stage("Printed");
     const date = { fulfilmentDate: "2026-12-19" };
     if (requiresVinyl) await stage("Shipped / Picked Up", 409, date);

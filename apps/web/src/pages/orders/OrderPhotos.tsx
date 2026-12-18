@@ -1,139 +1,50 @@
 import { Picker } from "../../components/ui/Picker";
-import { useEffect, useState, useRef } from "react";
+import { useState, useRef } from "react";
 import { useMutation, useIsMutating } from "@tanstack/react-query";
 import {
+  Check,
   BadgeCheck,
   Camera,
   Download,
   ImagePlus,
   Plus,
-  Check,
 } from "lucide-react";
-import {
-  type Asset,
-  type Order,
-  type approvedUploadSchema,
-} from "@naptime/shared";
-import type { z } from "zod";
-import { api, today } from "../../lib/api";
-import { Calendar } from "../../components/ui/Calendar";
+import { type Asset, type Order, approvedIds } from "@naptime/shared";
+import { ApprovalPhotos } from "./ApprovalPhotos";
+import { api } from "../../lib/api";
+
 import { Button } from "../../components/ui/button";
-import {
-  ErrorState,
-  Modal,
-  Field,
-  Input,
-} from "../../components/ui/primitives";
+import { ErrorState, Modal, Field } from "../../components/ui/primitives";
 import { refresh } from "./OrderExtras";
 import { dateLabel, timestamp } from "../../lib/dates";
 
-type Upload = {
-  category: "reference" | "draft" | "finished";
-  files: File[];
-  approval?: z.output<typeof approvedUploadSchema>;
-};
+type Category = "reference" | "draft" | "finished";
 const accept = "image/jpeg,image/png,image/webp";
-function Approval({
-  file,
-  replace,
-  pending,
-  error,
-  save,
-  close,
-}: {
-  file: File;
-  replace: boolean;
-  pending: boolean;
-  error: Error | null;
-  save: (data: Upload) => void;
-  close: () => void;
-}) {
-  const [date, setDate] = useState(today);
-  const [note, setNote] = useState("");
-  const [src, setSrc] = useState("");
-  useEffect(() => {
-    const url = URL.createObjectURL(file);
-    setSrc(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-  return (
-    <Modal
-      title={replace ? "Replace approved draft" : "Save approved draft"}
-      description={
-        replace
-          ? "This version becomes the approved design. Printing and handover will need confirming again. Earlier drafts stay in Files."
-          : "Save this version once the customer has approved it."
-      }
-      open
-      onOpenChange={(v) => {
-        if (!v && !pending) close();
-      }}
-    >
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save({
-            category: "draft",
-            files: [file],
-            approval: {
-              confirmed: "yes",
-              approvedAt: date,
-              approvalNote: note,
-            },
-          });
-        }}
-      >
-        {src && (
-          <img
-            src={src}
-            alt={file.name}
-            className="h-[min(28dvh,260px)] w-full rounded-xl bg-[#f6f3fc] object-contain"
-          />
-        )}
-        <Field label="Approval date">
-          <Calendar required value={date} onPick={setDate} />
-        </Field>
-        <Field label="Approval note (optional)">
-          <Input
-            placeholder="e.g. Confirmed on Instagram"
-            maxLength={1000}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-        </Field>
-        {error && <ErrorState error={error} />}
-        <Button disabled={pending}>
-          <Check size={18} />
-          {pending ? "Saving…" : "Save approved draft"}
-        </Button>
-      </form>
-    </Modal>
-  );
-}
-
 export function OrderPhotos({
   order,
   category,
 }: {
   order: Order;
-  category: Upload["category"];
+  category: Category;
 }) {
   const [item, setItem] = useState("");
-  const [draft, setDraft] = useState<File | null>(null);
+  const [draft, setDraft] = useState<File[] | null>(null);
+  const replaceInput = useRef<HTMLInputElement>(null);
+  const [append, setAppend] = useState(false);
   const [active, setActive] = useState<Asset | null>(null);
   const [progress, setProgress] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const mutationKey = ["photos", order.id];
   const busy = useIsMutating({ mutationKey }) > 0;
   const photos = order.assets.filter((a) => a.contentType.startsWith("image/"));
-  const approved = photos.find((a) => a.id === order.approvedAssetId);
+  const ids = approvedIds(order);
+  const approved = ids.length > 0;
   const group = photos.filter(
     (a) =>
       a.category === category &&
       (category !== "draft" ||
         (approved
-          ? a.id === approved.id
+          ? ids.includes(a.id)
           : !photos.some(
               (x) => x.groupId === a.groupId && x.version > a.version,
             ))),
@@ -141,22 +52,25 @@ export function OrderPhotos({
 
   const upload = useMutation({
     mutationKey,
-    mutationFn: async ({ files, category, approval }: Upload) => {
+    mutationFn: async (files: File[] | FormData) => {
+      if (files instanceof FormData) {
+        setProgress("Saving approved photos…");
+        await api(
+          `/admin/orders/${order.id}/approved-photos?version=${order.version}`,
+          { method: "POST", body: files },
+        );
+        return;
+      }
       let version = order.version;
       for (const [index, file] of files.entries()) {
         setProgress(`Saving photo ${index + 1} of ${files.length}…`);
         const body = new FormData();
         body.append("file", file);
-        if (approval)
-          for (const [key, value] of Object.entries(approval))
-            body.append(key, value);
         const query = new URLSearchParams({
           category,
           version: String(version),
         });
         if (category === "finished" && item) query.set("itemId", item);
-        if (approval && approved && !approved.orderItemId)
-          query.set("previousId", approved.id);
         try {
           if (file.size > 20 * 1024 * 1024)
             throw new Error("Choose a photo under 20 MB.");
@@ -194,13 +108,13 @@ export function OrderPhotos({
     ? "Add photos"
     : isDraft
       ? approved
-        ? "Replace approved draft"
+        ? "Add approved photos"
         : "Upload approved draft"
       : "Add post-print photos";
   const subtitle = isDraft
     ? approved && order.approvedAt
       ? "Approved " + dateLabel(order.approvedAt)
-      : "Choose a customer-approved design"
+      : "Choose one or more approved photos"
     : "Optional · Choose one or more";
   return (
     <div>
@@ -208,7 +122,7 @@ export function OrderPhotos({
         type="file"
         ref={input}
         hidden
-        multiple={!isDraft}
+        multiple
         accept={accept}
         aria-label={reference ? "Choose photos" : title}
         onChange={(e) => {
@@ -216,8 +130,10 @@ export function OrderPhotos({
           e.target.value = "";
           if (!files[0]) return;
           upload.reset();
-          if (isDraft) setDraft(files[0]);
-          else upload.mutate({ files, category });
+          if (isDraft) {
+            setAppend(approved);
+            setDraft(files);
+          } else upload.mutate(files);
         }}
       />
       {category === "finished" && order.items.length > 1 && (
@@ -273,6 +189,36 @@ export function OrderPhotos({
           <Plus className="shrink-0" size={18} />
         </button>
       )}
+      {isDraft && approved && (
+        <>
+          <input
+            hidden
+            type="file"
+            accept={accept}
+            multiple
+            aria-label="Choose replacement photos"
+            ref={replaceInput}
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              if (files.length) {
+                upload.reset();
+                setAppend(false);
+                setDraft(files);
+              }
+            }}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            className="mt-1 text-[#724fae]"
+            disabled={busy}
+            onClick={() => replaceInput.current?.click()}
+          >
+            Replace approved draft
+          </Button>
+        </>
+      )}
       {upload.isPending && (
         <p role="status" className="mb-3 text-sm">
           {progress}
@@ -293,21 +239,38 @@ export function OrderPhotos({
               className="size-full object-cover transition-transform hover:scale-105"
             />
             {(a.category === "finished" || a.category === "draft") && (
-              <span className="absolute inset-x-0 bottom-0 bg-[#30234b]/80 py-1 text-[11px] font-semibold text-white">
-                {a.id === approved?.id
-                  ? "Approved"
-                  : a.category === "draft"
-                    ? "Draft"
-                    : "Printed"}
+              <span className="absolute inset-x-0 bottom-0 truncate px-1 bg-[#30234b]/80 py-1 text-[11px] font-semibold text-white">
+                {ids.includes(a.id) ? (
+                  a.orderItemId ? (
+                    <>
+                      <Check
+                        size={13}
+                        className="mr-1 inline"
+                        aria-label="Approved"
+                      />
+                      {
+                        order.items.find((i) => i.id === a.orderItemId)
+                          ?.description
+                      }
+                    </>
+                  ) : (
+                    "Approved"
+                  )
+                ) : a.category === "draft" ? (
+                  "Draft"
+                ) : (
+                  "Printed"
+                )}
               </span>
             )}
           </button>
         ))}
       </div>
       {draft && (
-        <Approval
-          file={draft}
-          replace={!!approved}
+        <ApprovalPhotos
+          order={order}
+          files={draft}
+          append={append}
           pending={upload.isPending}
           error={upload.error}
           save={(v) => upload.mutate(v)}
@@ -319,7 +282,17 @@ export function OrderPhotos({
       )}
       <Modal
         title={active?.originalName ?? "Photo"}
-        description={active ? timestamp(active.createdAt) : ""}
+        description={
+          active
+            ? [
+                order.items.find((i) => i.id === active.orderItemId)
+                  ?.description,
+                timestamp(active.createdAt),
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : ""
+        }
         open={!!active}
         onOpenChange={(v) => {
           if (!v) setActive(null);

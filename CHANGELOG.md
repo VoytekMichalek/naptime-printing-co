@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.2 — 18 December 2026
+
+- Mark vinyl cut before or after printing. Both steps need a tick before shipping or pickup on vinyl orders.
+- Save several approved design photos at once. Assign each photo to an item or the whole order, and add more without replacing earlier approvals.
+- Edit product names or delete products from the library. Past orders, photos and payments stay intact.
+
 ## 0.0.1 — 18 December 2026
 
 The first release of the Naptime Printing Co order studio.

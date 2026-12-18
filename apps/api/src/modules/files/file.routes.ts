@@ -1,3 +1,4 @@
+import { approvedPhotos } from "./approved-photos.js";
 import { approvedStage, stageOf, clearApproval } from "../orders/stages.js";
 import { Router } from "express";
 import type { Response } from "express";
@@ -26,6 +27,7 @@ const upload = multer({
   limits: { fileSize: 250 * 1024 * 1024, files: 1, fields: 3, fieldSize: 4096 },
 }).single("file");
 export const filesRouter = Router();
+filesRouter.use(approvedPhotos);
 filesRouter.post("/:parent/:id/files", upload, async (req, res) => {
   const file = req.file;
   if (!file) throw new HttpError(400, "Choose a file.");
@@ -109,7 +111,6 @@ filesRouter.post("/:parent/:id/files", upload, async (req, res) => {
             ...(approval
               ? {
                   ...approvedStage(order, assetId),
-                  approvedAssetId: assetId,
                   approvedAt: approval.approvedAt,
                   approvalNote,
                 }
@@ -141,7 +142,10 @@ filesRouter.post("/:parent/:id/files", upload, async (req, res) => {
       } else {
         await tx.$queryRaw`SELECT id FROM "Product" WHERE id=${id} FOR UPDATE`;
         const product = await tx.product.findUniqueOrThrow({
-          where: { id },
+          where: {
+            id,
+            ...(parent === "library" ? { removedFromLibraryAt: null } : {}),
+          },
           include: { assets: true },
         });
         if (product.version !== version)

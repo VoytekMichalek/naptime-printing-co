@@ -95,6 +95,7 @@ model AuditEvent {
   createdAt DateTime @default(now())
 }
 model Product {
+  removedFromLibraryAt DateTime?
   id String @id @default(uuid())
   name String
   slug String @unique
@@ -167,6 +168,8 @@ model Order {
   tracking String @default("")
   fulfilmentDate String?
   approvedAssetId String?
+  additionalApprovedAssetIds String[] @default([])
+  vinylCut Boolean @default(false)
   approvedAt String?
   approvalNote String @default("")
   version Int @default(1)

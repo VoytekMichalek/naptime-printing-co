@@ -11,6 +11,7 @@ import { OrderPhotos } from "./OrderPhotos";
 
 export function Design({ order: o }: { order: Order }) {
   const [asset, setAsset] = useState(o.approvedAssetId ?? "");
+  const [extra, setExtra] = useState(o.additionalApprovedAssetIds);
   const [date, setDate] = useState(o.approvedAt ?? today());
   const [note, setNote] = useState(o.approvalNote);
   const [editing, setEditing] = useState(false);
@@ -19,6 +20,7 @@ export function Design({ order: o }: { order: Order }) {
       send("/admin/orders/" + o.id + "/approval", {
         version: o.version,
         assetId: asset,
+        additionalAssetIds: extra,
         approvedAt: date,
         note: note.trim() || "Customer approval confirmed",
       }),
@@ -46,7 +48,13 @@ export function Design({ order: o }: { order: Order }) {
           <Button
             variant="ghost"
             className="px-0 text-[#724fae]"
-            onClick={() => setEditing(!editing)}
+            onClick={() => {
+              setAsset(o.approvedAssetId ?? "");
+              setExtra(o.additionalApprovedAssetIds);
+              setDate(o.approvedAt ?? today());
+              setNote(o.approvalNote);
+              setEditing(!editing);
+            }}
           >
             {editing ? "Cancel" : "Edit approval"}
           </Button>
@@ -61,13 +69,18 @@ export function Design({ order: o }: { order: Order }) {
           }}
         >
           <p className="text-sm text-[#6a627d]">
-            Or record approval for a saved draft.
+            {editing
+              ? "Update the approval details or selected designs."
+              : "Or record approval for saved drafts."}
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Approved draft">
               <Picker
                 value={asset}
-                onPick={setAsset}
+                onPick={(id) => {
+                  setAsset(id);
+                  setExtra(extra.filter((x) => x !== id));
+                }}
                 placeholder="Choose a draft version"
                 choices={drafts.map(
                   (a) => [a.id, a.originalName + " · v" + a.version] as const,
@@ -78,6 +91,41 @@ export function Design({ order: o }: { order: Order }) {
               <Calendar required value={date} onPick={setDate} />
             </Field>
           </div>
+          {asset && drafts.length > 1 && (
+            <fieldset className="min-w-0">
+              <legend className="text-sm font-semibold">Also approved</legend>
+              {drafts
+                .filter((a) => a.id !== asset)
+                .map((a) => (
+                  <label
+                    key={a.id}
+                    className="flex min-h-12 cursor-pointer items-center gap-2 py-1 text-sm"
+                  >
+                    <input
+                      className="size-5 shrink-0 accent-[#7553b7]"
+                      type="checkbox"
+                      checked={extra.includes(a.id)}
+                      onChange={(e) =>
+                        setExtra(
+                          e.target.checked
+                            ? [...extra, a.id]
+                            : extra.filter((id) => id !== a.id),
+                        )
+                      }
+                    />
+                    <img
+                      loading="lazy"
+                      className="size-10 rounded-lg object-cover"
+                      alt=""
+                      src={"/api/admin/media/" + a.id}
+                    />
+                    <span>
+                      {a.originalName} · v{a.version}
+                    </span>
+                  </label>
+                ))}
+            </fieldset>
+          )}
           <Field label="Approval note / conversation reference">
             <Input
               maxLength={1000}

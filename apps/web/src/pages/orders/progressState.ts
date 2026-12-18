@@ -1,4 +1,4 @@
-import { orderMilestones, type Order } from "@naptime/shared";
+import { vinyl, orderMilestones, type Order } from "@naptime/shared";
 
 export type StepState = "done" | "current" | "future";
 
@@ -12,6 +12,7 @@ export function progressState(order: Order) {
       ? Number(order.assets.some((a) => a.category === "draft"))
       : index + 1;
   function state(i: number): StepState {
+    if (milestones[i] === vinyl && order.vinylCut && index >= 1) return "done";
     if (i < completed) return "done";
     if (i === completed && order.stage !== "Cancelled") return "current";
     return "future";

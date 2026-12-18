@@ -85,6 +85,7 @@ function useStage(o: Order, done?: () => void) {
       stage: string;
       fulfilmentDate?: string;
       noDraftRequired?: boolean;
+      undoVinyl?: boolean;
     }) =>
       send("/admin/orders/" + o.id + "/stage", { ...data, version: o.version }),
     done,
@@ -108,14 +109,19 @@ export function StageMenu({ order: o }: { order: Order }) {
       <button
         type="button"
         className="inline-flex min-h-11 items-center gap-1"
-        aria-label={"Change status, currently " + o.stage}
+        aria-label={
+          "Change status, currently " +
+          (o.stage === "Approved" && o.vinylCut
+            ? "Vinyl cut, print pending"
+            : o.stage)
+        }
         onClick={() => {
           setValue("");
           action.reset();
           setOpen(true);
         }}
       >
-        <Stage stage={o.stage} />
+        <Stage stage={o.stage} cut={o.vinylCut} />
         <ChevronDown size={16} />
       </button>
       <Modal
@@ -130,13 +136,21 @@ export function StageMenu({ order: o }: { order: Order }) {
               value={value}
               onPick={setValue}
               choices={[
+                ...(o.stage === "Approved" && o.vinylCut
+                  ? [["undoCut", "Undo vinyl cutting"] as const]
+                  : []),
+                ...(o.stage === vinyl
+                  ? [["Approved", "Undo printing, keep vinyl cut"] as const]
+                  : []),
                 ...(back
                   ? [
                       [
                         back,
-                        (o.stage === "Cancelled"
-                          ? "Reopen in "
-                          : "Return to ") + back,
+                        o.stage === vinyl
+                          ? "Undo vinyl cutting, keep printed"
+                          : (o.stage === "Cancelled"
+                              ? "Reopen in "
+                              : "Return to ") + back,
                       ] as const,
                     ]
                   : []),
@@ -158,7 +172,13 @@ export function StageMenu({ order: o }: { order: Order }) {
           <Button
             className="w-full"
             disabled={!value || action.isPending}
-            onClick={() => action.mutate({ stage: value })}
+            onClick={() =>
+              action.mutate(
+                value === "undoCut"
+                  ? { stage: "Approved", undoVinyl: true }
+                  : { stage: value },
+              )
+            }
           >
             Confirm change
           </Button>
@@ -268,6 +288,9 @@ export function VinylStep({
             </li>
           ))}
       </ul>
+      {ready && order.stage === "Approved" && (
+        <p className="text-sm text-[#695e78]">Print and cut in either order.</p>
+      )}
       {ready && (
         <Button
           className="w-full sm:w-auto"
@@ -279,7 +302,9 @@ export function VinylStep({
         </Button>
       )}
       {!ready && !done && (
-        <p className="text-sm text-[#746a81]">Cut the vinyl after printing.</p>
+        <p className="text-sm text-[#746a81]">
+          Confirm approval before cutting vinyl.
+        </p>
       )}
     </div>
   );

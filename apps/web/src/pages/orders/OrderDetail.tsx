@@ -69,7 +69,11 @@ export function OrderDetail() {
         }
       >
         <div className="flex flex-wrap items-center gap-3">
-          {editing ? <Stage stage={o.stage} /> : <StageMenu order={o} />}
+          {editing ? (
+            <Stage stage={o.stage} cut={o.vinylCut} />
+          ) : (
+            <StageMenu order={o} />
+          )}
           <Button variant="outline" onClick={() => setEditing(!editing)}>
             {editing ? "Back to order" : "Edit order"}
           </Button>

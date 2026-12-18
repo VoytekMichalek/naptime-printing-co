@@ -9,7 +9,7 @@ COPY packages/shared/package.json ./packages/shared/package.json
 RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm --filter @naptime/shared build && pnpm --filter @naptime/site build
-ARG RELEASE_VERSION=0.0.1
+ARG RELEASE_VERSION=0.0.2
 ARG RELEASE_TAG=unreleased
 ARG GIT_SHA=uncommitted
 ARG BUILD_TIME

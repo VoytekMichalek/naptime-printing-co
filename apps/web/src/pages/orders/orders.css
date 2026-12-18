@@ -314,9 +314,11 @@
   left: 50%;
   right: 0;
 }
-.milestones button[data-state="done"]::before,
-.milestones button[data-state="done"]::after,
-.milestones button[data-state="current"]::before {
+.milestones
+  button[data-state="done"]
+  + button:not([data-state="future"])::before,
+.milestones
+  button[data-state="done"]:has(+ button:not([data-state="future"]))::after {
   background: #9ad8c0;
 }
 .milestones span {

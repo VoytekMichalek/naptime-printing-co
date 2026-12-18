@@ -114,7 +114,11 @@ export function OrderItems({
             <Field label="Product (optional)">
               <Picker
                 value={items[i]?.productId ?? ""}
-                placeholder="Custom item"
+                placeholder={
+                  items[i]?.productId && library.data
+                    ? "Deleted product"
+                    : "Custom item"
+                }
                 choices={[
                   ["", "Custom item"],
                   ...(library.data ?? []).map((p) => [p.id, p.name] as const),

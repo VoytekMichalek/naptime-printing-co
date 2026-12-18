@@ -12,7 +12,9 @@ export const orderInclude = {
   customer: true,
   items: {
     orderBy: { position: "asc" as const },
-    include: { product: { select: { name: true } } },
+    include: {
+      product: { select: { name: true, removedFromLibraryAt: true } },
+    },
   },
   payments: { orderBy: { createdAt: "asc" as const } },
   assets: { orderBy: { createdAt: "desc" as const } },
@@ -27,6 +29,13 @@ export function orderView(order: StoredOrder) {
   return {
     ...order,
     stage: stageOf(order),
+    items: order.items.map(({ product, ...item }) => ({
+      ...item,
+      product:
+        product && !product.removedFromLibraryAt
+          ? { name: product.name }
+          : null,
+    })),
     reference: orderReference(order.number),
     ...totals(order.items, order.postageCents, order.payments),
     assets: order.assets.map(
@@ -80,12 +89,39 @@ export async function activity(
 ) {
   await tx.activity.create({ data: { orderId, actorId, action, detail } });
 }
+async function checkProducts(
+  tx: Prisma.TransactionClient,
+  items: OrderInput["items"],
+  existing: StoredOrder["items"] = [],
+) {
+  const ids = [
+    ...new Set(
+      items.flatMap((item) =>
+        item.productId &&
+        !existing.some(
+          (i) => i.id === item.id && i.productId === item.productId,
+        )
+          ? [item.productId]
+          : [],
+      ),
+    ),
+  ];
+  if (!ids.length) return;
+  const products = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Product"
+    WHERE id IN (${Prisma.join(ids)}) AND "removedFromLibraryAt" IS NULL ORDER BY id FOR SHARE`;
+  if (products.length !== ids.length)
+    throw new HttpError(
+      409,
+      "A selected product is no longer available. Choose another product or a custom item.",
+    );
+}
 export async function createOrder(
   input: OrderInput & { initialStage: (typeof startingStages)[number] },
   actorId: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const { items, version: _version, initialStage, ...data } = input;
+    await checkProducts(tx, items);
     const order = await tx.order.create({
       data: {
         ...data,
@@ -128,6 +164,7 @@ export async function updateOrder(
     for (const item of items)
       if (item.id && !before.items.some((i) => i.id === item.id))
         throw new HttpError(400, "An item does not belong to this order.");
+    await checkProducts(tx, items, before.items);
     const removed = before.items.filter(
       (i) => !items.some((next) => next.id === i.id),
     );

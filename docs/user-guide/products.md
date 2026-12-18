@@ -10,6 +10,12 @@ To file older work, open Edit order, choose the matching product and save. Chang
 
 ## Build a gallery
 
-Use Add photos on the product page to include earlier work without making an order. Photos from orders appear automatically when you save an approved design or add post-print photos. On a mixed order, choose Photos for to attach a finished photo to a specific item. Whole-order photos appear under every linked product and are labelled on mixed orders.
+Use Add photos on the product page to include earlier work without making an order. Photos from orders appear automatically when you save an approved design or add post-print photos. On a mixed order, select the item under each approved photo. For finished photos, choose Photos for before selecting the images. Whole-order photos appear under every linked product and are labelled on mixed orders.
 
 Filter the gallery by photo type. Tap a photo to see a larger view, download the original or return to the linked order. The library is private to your studio.
+
+## Edit or delete a product
+
+Open the product and choose Edit to rename it. Existing item descriptions keep their original wording.
+
+Tap the bin and confirm Delete product to remove it from the library and new order choices. Its gallery will no longer be available in Products. Past orders, payments and their attached photos remain available. Reusing the same name creates a separate product.

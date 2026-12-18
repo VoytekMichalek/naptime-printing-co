@@ -13,7 +13,7 @@ const tags: Record<string, string> = {
   "Shipped / Picked Up": "bg-[#dff6eb] text-[#157352]",
   Cancelled: "bg-[#ececf2] text-[#665f70]",
 };
-export function Stage({ stage }: { stage: string }) {
+export function Stage({ stage, cut }: { stage: string; cut?: boolean }) {
   return (
     <span
       className={
@@ -22,7 +22,7 @@ export function Stage({ stage }: { stage: string }) {
       }
     >
       <span className="size-1.5 shrink-0 rounded-full bg-current opacity-80" />
-      {stage}
+      {cut && stage === "Approved" ? "Cut · Print pending" : stage}
     </span>
   );
 }
@@ -133,7 +133,7 @@ export function OrderRow({
         </small>
       </td>
       <td className="stage">
-        <Stage stage={o.stage} />
+        <Stage stage={o.stage} cut={o.vinylCut} />
       </td>
       <td className="total tabular-nums">
         <span className="mobile-label">Total </span>

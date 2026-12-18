@@ -1,3 +1,4 @@
+import { ProductActions } from "./ProductActions";
 import { useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
@@ -8,7 +9,6 @@ import {
   ImagePlus,
   Download,
   ShoppingBag,
-  Plus,
 } from "lucide-react";
 import { type ProductHistory, type LibraryPhoto } from "@naptime/shared";
 import { api, queryClient } from "../../lib/api";
@@ -216,12 +216,7 @@ export function ProductDetail() {
           (p.orderCount === 1 ? " order" : " orders")
         }
       >
-        <Button asChild>
-          <Link to={"/orders/new?product=" + p.id}>
-            <Plus size={17} />
-            New order
-          </Link>
-        </Button>
+        <ProductActions product={p} />
       </Heading>
       <Gallery key={p.id} product={p} />
       <Panel className="mt-5">

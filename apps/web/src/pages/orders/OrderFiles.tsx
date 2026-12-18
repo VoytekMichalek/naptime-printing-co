@@ -3,7 +3,7 @@ import { SectionTitle } from "../../components/ui/primitives";
 import { Picker } from "../../components/ui/Picker";
 import { useState } from "react";
 import { Download, FileBox } from "lucide-react";
-import type { Order, Asset } from "@naptime/shared";
+import { approvedIds, type Order, type Asset } from "@naptime/shared";
 import { api, useAction } from "../../lib/api";
 import { Upload } from "../../components/Upload";
 import { Button } from "../../components/ui/button";
@@ -135,7 +135,7 @@ export function OrderFiles({ order: o }: { order: Order }) {
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
                         <Pill>Version {a.version}</Pill>
-                        {o.approvedAssetId === a.id && <Pill>Approved</Pill>}
+                        {approvedIds(o).includes(a.id) && <Pill>Approved</Pill>}
                         <span className="text-xs text-stone-500">
                           {(a.size / 1024 / 1024).toFixed(1)} MB
                         </span>

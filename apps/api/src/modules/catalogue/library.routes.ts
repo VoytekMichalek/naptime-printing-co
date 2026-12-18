@@ -2,11 +2,15 @@ import { Router } from "express";
 import { z } from "zod";
 import {
   libraryProductSchema,
+  approvedIds,
+  libraryVersionSchema,
+  renameProductSchema,
   handover,
   vinyl,
   type LibraryPhoto,
   type ProductHistory,
 } from "@naptime/shared";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/db.js";
 import { HttpError } from "../../lib/errors.js";
 import { stageOf } from "../orders/stages.js";
@@ -26,6 +30,7 @@ libraryRouter.get("/", async (_req, res) => {
     take: 1,
   };
   const products = await prisma.product.findMany({
+    where: { removedFromLibraryAt: null },
     orderBy: { name: "asc" },
     select: {
       ...basic,
@@ -72,27 +77,68 @@ libraryRouter.get("/", async (_req, res) => {
     })),
   );
 });
-libraryRouter.post("/", async (req, res) => {
-  const { name } = libraryProductSchema.parse(req.body);
-  const existing = await prisma.product.findFirst({
-    where: { name: { equals: name, mode: "insensitive" } },
-    select: basic,
+async function checkName(
+  tx: Prisma.TransactionClient,
+  name: string,
+  id?: string,
+) {
+  // Serialise creates and renames so simultaneous edits cannot create duplicates.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('studio-library-names'))`;
+  const existing = await tx.product.findFirst({
+    where: {
+      removedFromLibraryAt: null,
+      name: { equals: name, mode: "insensitive" },
+      ...(id ? { id: { not: id } } : {}),
+    },
+    select: { id: true },
   });
   if (existing)
     throw new HttpError(
       409,
       "This product already exists. Choose it from the library.",
     );
-  const product = await prisma.product.create({
-    data: { name, slug: "studio-" + crypto.randomUUID(), category: "Studio" },
-    select: basic,
+}
+libraryRouter.post("/", async (req, res) => {
+  const { name } = libraryProductSchema.parse(req.body);
+  const product = await prisma.$transaction(async (tx) => {
+    await checkName(tx, name);
+    return tx.product.create({
+      data: { name, slug: "studio-" + crypto.randomUUID(), category: "Studio" },
+      select: basic,
+    });
   });
   res.status(201).json({ ...product, made: 0, orderCount: 0, coverId: null });
+});
+async function changeProduct(id: string, version: number, name?: string) {
+  return prisma.$transaction(async (tx) => {
+    if (name) await checkName(tx, name, id);
+    const result = await tx.product.updateMany({
+      where: { id, version, removedFromLibraryAt: null },
+      data: {
+        version: { increment: 1 },
+        ...(name ? { name } : { removedFromLibraryAt: new Date() }),
+      },
+    });
+    if (!result.count)
+      throw new HttpError(
+        409,
+        "This product changed or was deleted. Reload the library before trying again.",
+      );
+    return { ok: true };
+  });
+}
+libraryRouter.put("/:id", async (req, res) => {
+  const { name, version } = renameProductSchema.parse(req.body);
+  res.json(await changeProduct(z.uuid().parse(req.params.id), version, name));
+});
+libraryRouter.delete("/:id", async (req, res) => {
+  const { version } = libraryVersionSchema.parse(req.body);
+  res.json(await changeProduct(z.uuid().parse(req.params.id), version));
 });
 libraryRouter.get("/:id", async (req, res) => {
   const id = z.uuid().parse(req.params.id);
   const product = await prisma.product.findUnique({
-    where: { id },
+    where: { id, removedFromLibraryAt: null },
     select: {
       ...basic,
       assets: {
@@ -113,6 +159,7 @@ libraryRouter.get("/:id", async (req, res) => {
       customer: { select: { name: true } },
       stage: true,
       approvedAssetId: true,
+      additionalApprovedAssetIds: true,
       items: {
         orderBy: { position: "asc" },
         select: {
@@ -141,8 +188,9 @@ libraryRouter.get("/:id", async (req, res) => {
   const orders = rows.map((row) => {
     const reference = orderReference(row.number);
     const matching = row.items.filter((i) => i.productId === id);
+    const approvals = new Set(approvedIds(row));
     for (const a of row.assets) {
-      if (a.category === "draft" && a.id !== row.approvedAssetId) continue;
+      if (a.category === "draft" && !approvals.has(a.id)) continue;
       if (a.orderItemId && !matching.some((i) => i.id === a.orderItemId))
         continue;
       photos.push({
