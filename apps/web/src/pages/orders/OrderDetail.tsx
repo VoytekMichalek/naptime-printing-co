@@ -33,6 +33,8 @@ export function OrderDetail() {
   if (q.error)
     return <ErrorState error={q.error} retry={() => void q.refetch()} />;
   const o = q.data;
+  const fromCompleted =
+    params.get("view") === "completed" && o.stage === handover;
   function jump(id: string) {
     setTab("Overview");
     requestAnimationFrame(() => {
@@ -46,11 +48,15 @@ export function OrderDetail() {
       <div className="mb-4 flex items-center justify-between">
         <Link
           to={
-            params.get("view") === "kanban" ? "/orders?view=kanban" : "/orders"
+            fromCompleted
+              ? "/completed"
+              : params.get("view") === "kanban"
+                ? "/orders?view=kanban"
+                : "/orders"
           }
           className="inline-flex items-center text-sm text-[#6950ac]"
         >
-          <ChevronLeft size={16} /> Orders
+          <ChevronLeft size={16} /> {fromCompleted ? "Completed" : "Orders"}
         </Link>
         {!editing && (
           <Button

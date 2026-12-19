@@ -30,7 +30,9 @@ If everything is printed but vinyl still needs cutting, the order shows Awaiting
 
 ## Handover
 
-Check the balance, choose the date and tap Mark shipped or Mark picked up. Use Edit order to change delivery details, postage or tracking. The status beside Edit order lets you correct an earlier step, cancel or reopen an order.
+Check the balance, choose the date and tap Mark shipped or Mark picked up. The order moves from Orders to Completed even if the customer still owes money. You can still record payments there or in Finances.
+
+To correct a date, delivery details, postage or tracking, open the order in Completed and choose Edit order. If you recorded the handover too soon, tap the status beside Edit order. Choose Return to Ready for pickup or Return to Ready to ship and confirm. This clears the handover date and puts the job back in Orders. The status menu also lets you cancel or reopen an order.
 
 ## Notes and money
 

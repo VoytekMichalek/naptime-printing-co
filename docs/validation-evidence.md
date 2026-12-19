@@ -165,3 +165,20 @@ CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2
 ```
 
 The temporary local preview runs as the user service naptime-crm-preview.service on 127.0.0.1:3017. Eleven labelled synthetic orders and seven sample products were added only in development. These records affect local order counts, balances, reports and printing estimates. No demo payments or files were created. No full local CI or deployment was run.
+
+## Completed orders · 20 December 2026
+
+The shared, API and web builds, workspace type checks, targeted ESLint and Prettier checks, guardrails and deployment script tests passed. The frozen install accepted the v0.2.0 manifests. Ten integration cases passed against the isolated database and test bucket, including the handover date in the list response and its removal when a handover is reversed.
+
+The two modified Kanban journeys passed ten consecutive rounds on desktop Chromium, Pixel 7 Chromium and iPhone 13 WebKit with one worker and zero retries. All 60 checks passed. They covered drag priority, the five active stages, handover from the board, order counts and balances, and access to Completed from the studio menu. The phone checks used the local browser cache with the unpacked WebKit AVIF library.
+
+An earlier combined browser command was interrupted. Separate focused runs on the final web build passed all six Completed checks and nine Orders checks with the same projects, worker count and retry settings. They covered shipping, editing tracking, taking payment, correcting a handover, the guide, legacy records, filters and pagination, saved notes and photos, stage sorting and the shared ready queue.
+
+```sh
+mise exec -- pnpm exec vitest run tests/order-crm.integration.test.ts tests/board.integration.test.ts tests/finances.integration.test.ts tests/reports.integration.test.ts
+for run in $(seq 1 10); do
+  CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/kanban.spec.ts e2e/orders.spec.ts --grep 'Kanban keeps' --output="test-results/completed-timing-$run" || exit 1
+done
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/completed.spec.ts --output=test-results/completed-page
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/orders.spec.ts --grep 'Orders lists|one ready queue|new customer' --output=test-results/completed-regression
+```

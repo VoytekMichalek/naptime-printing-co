@@ -41,3 +41,7 @@ The read-only helper retrieved main at 2026-12-18T03:56:31.137Z. Revision b26c3b
 ## v0.1.0 release
 
 The read-only helper retrieved main at 2026-12-18T05:25:44.879Z. Revision b26c3b14c98aa17a2b929d1f211e8d11cbb0440b matches the adopted baseline and remains fixed for this release.
+
+## Completed orders and v0.2.0 release
+
+The read-only helper retrieved main at 2026-12-19T20:14:06.193Z. Revision b26c3b14c98aa17a2b929d1f211e8d11cbb0440b matches the adopted baseline and remains fixed for this change.

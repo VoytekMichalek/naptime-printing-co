@@ -4,12 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
   CalendarClock,
-  ChevronLeft,
-  ChevronRight,
   CircleDollarSign,
   PackageOpen,
   Plus,
@@ -19,12 +14,7 @@ import {
   ShoppingBag,
   X,
 } from "lucide-react";
-import {
-  workStages,
-  workStage,
-  money,
-  type OrderSummary,
-} from "@naptime/shared";
+import { handover, workStage, money, type OrderSummary } from "@naptime/shared";
 import { api, today } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import {
@@ -35,35 +25,39 @@ import {
 } from "../../components/ui/primitives";
 
 import { PrintPipeline } from "./PrintPipeline";
-import { OrderRow } from "./OrderRow";
+import { OrderTable, OrderSortPicker, type OrderSort } from "./OrderTable";
 import {
+  listStages,
   boardStages,
   dueSoon,
   openOrder,
   outstanding,
   overdue,
-  sortLabels,
-  sortOrders,
-  type SortKey,
 } from "./orderList";
 import "./orders.css";
 
-const pageSize = 20;
-export function Orders() {
+export function Orders({ completed = false }: { completed?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState("");
   const [params, setParams] = useSearchParams();
-  const board = params.get("view") === "kanban";
+  const board = !completed && params.get("view") === "kanban";
   const [stageFilter, setStage] = useState(
-    params.get("stage") === "Enquiry" ? "Enquiry" : "",
+    !completed && params.get("stage") === "Enquiry" ? "Enquiry" : "",
   );
   const stage =
     board && !boardStages.some((s) => s === stageFilter) ? "" : stageFilter;
   const [payment, setPayment] = useState("");
   const [due, setDue] = useState("");
+  const [method, setMethod] = useState("");
   const [page, setPage] = useState(0);
-  const [key, setKey] = useState<SortKey>("reference");
-  const [ascending, setAscending] = useState(false);
+  const [sort, setSort] = useState<OrderSort>({
+    key: completed ? "fulfilmentDate" : "reference",
+    ascending: false,
+  });
+  function changeSort(value: OrderSort) {
+    setSort(value);
+    setPage(0);
+  }
   const day = today();
   const q = useQuery({
     queryKey: ["orders"],
@@ -72,52 +66,55 @@ export function Orders() {
   if (q.isPending) return <Loading />;
   if (q.error)
     return <ErrorState error={q.error} retry={() => void q.refetch()} />;
-  const orders = q.data;
+  const orders = q.data.filter((o) => (o.stage === handover) === completed);
   const activeOrders = orders.filter(openOrder);
   const visibleOrders = board ? activeOrders : orders;
-  const cards = [
-    {
-      label: "All orders",
-      value: orders.length,
-      icon: ShoppingBag,
-      colour: "bg-[#ede6ff] text-[#7957c3]",
-      selected: !board && !stage && !payment && !due,
-      apply: () => {
-        if (board) setParams({}, { replace: true });
-      },
-    },
-    {
-      label: "In progress",
-      value: activeOrders.length,
-      icon: Printer,
-      colour: "bg-[#e2f0ff] text-[#4378b7]",
-      selected: board ? !stage && !payment && !due : stage === "active",
-      apply: () => setStage(board ? "" : "active"),
-    },
-    {
-      label: "Next 7 days",
-      value: orders.filter((o) => dueSoon(o, day)).length,
-      icon: CalendarClock,
-      colour: "bg-[#ffeadc] text-[#b76239]",
-      selected: due === "week",
-      apply: () => setDue("week"),
-    },
-    {
-      label: board ? "Owing on active orders" : "Outstanding",
-      value: money(
-        visibleOrders
-          .filter(outstanding)
-          .reduce((sum, o) => sum + o.balanceCents, 0),
-      ),
-      icon: CircleDollarSign,
-      colour: "bg-[#dff4eb] text-[#258467]",
-      selected: payment === "owing",
-      apply: () => setPayment("owing"),
-    },
-  ];
+  const cards = completed
+    ? []
+    : [
+        {
+          label: "Order list",
+          value: orders.length,
+          icon: ShoppingBag,
+          colour: "bg-[#ede6ff] text-[#7957c3]",
+          selected: !board && !stage && !payment && !due,
+          apply: () => {
+            if (board) setParams({}, { replace: true });
+          },
+        },
+        {
+          label: "In progress",
+          value: activeOrders.length,
+          icon: Printer,
+          colour: "bg-[#e2f0ff] text-[#4378b7]",
+          selected: board ? !stage && !payment && !due : stage === "active",
+          apply: () => setStage(board ? "" : "active"),
+        },
+        {
+          label: "Next 7 days",
+          value: orders.filter((o) => dueSoon(o, day)).length,
+          icon: CalendarClock,
+          colour: "bg-[#ffeadc] text-[#b76239]",
+          selected: due === "week",
+          apply: () => setDue("week"),
+        },
+        {
+          label: board ? "Owing on active orders" : "Outstanding",
+          value: money(
+            visibleOrders
+              .filter(outstanding)
+              .reduce((sum, o) => sum + o.balanceCents, 0),
+          ),
+          icon: CircleDollarSign,
+          colour: "bg-[#dff4eb] text-[#258467]",
+          selected: payment === "owing",
+          apply: () => setPayment("owing"),
+        },
+      ];
   function clear() {
     setStage("");
     setPayment("");
+    setMethod("");
     setDue("");
     setPage(0);
     setSearch("");
@@ -132,6 +129,7 @@ export function Orders() {
           o.source,
           ...o.items.map((i) => i.description),
         ].some((v) => v.toLowerCase().includes(query))) &&
+      (!method || o.fulfilment === method) &&
       (!stage ||
         (stage === "active" ? openOrder(o) : workStage(o) === stage)) &&
       (!payment ||
@@ -147,92 +145,75 @@ export function Orders() {
               ? openOrder(o) && o.dueDate === day
               : !o.dueDate)),
   );
-  if (!board) rows.sort((a, b) => sortOrders(a, b, key, ascending));
-  const current = Math.min(
-    page,
-    Math.max(0, Math.ceil(rows.length / pageSize) - 1),
-  );
-  const start = current * pageSize;
-  function sort(field: SortKey) {
-    setPage(0);
-    setAscending(key === field ? !ascending : field !== "reference");
-    setKey(field);
-  }
-  function column(field: SortKey) {
-    const Icon = key !== field ? ArrowUpDown : ascending ? ArrowUp : ArrowDown;
-    return (
-      <th
-        scope="col"
-        aria-sort={
-          key !== field ? "none" : ascending ? "ascending" : "descending"
-        }
-      >
-        <button
-          className="inline-flex items-center gap-1 hover:text-[#684ba7]"
-          onClick={() => sort(field)}
-        >
-          {sortLabels[field]}
-          <Icon
-            size={13}
-            className={key === field ? "text-[#674da5]" : "opacity-60"}
-          />
-        </button>
-      </th>
-    );
-  }
+  const filtered = query || stage || payment || due || method;
   return (
     <>
-      <Heading title="Orders">
-        <ViewSwitch board={board} />
-        <Button asChild className="min-h-11 px-5 shadow-sm">
-          <Link to={board ? "/orders/new?view=kanban" : "/orders/new"}>
-            <Plus size={19} />
-            New order
-          </Link>
-        </Button>
-      </Heading>
-      <div
-        className="order-counts mb-4 sm:mb-6 grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-4 xl:grid-cols-5"
-        aria-label="Order totals"
-      >
-        {cards.map(({ label, value, icon: Icon, colour, selected, apply }) => (
-          <button
-            key={label}
-            aria-pressed={selected}
-            onClick={() => {
-              clear();
-              apply();
-            }}
-            className={
-              "flex items-center gap-2.5 rounded-2xl border bg-white px-3 py-3.5 text-left transition sm:gap-4 sm:p-5 md:gap-2.5 md:p-3.5 2xl:gap-4 2xl:p-5 " +
-              (selected
-                ? "border-[#aa96db] ring-1 ring-[#d6c9f0]"
-                : "border-[#e6e3ee] hover:border-[#bcaadb]")
-            }
+      {completed ? (
+        <Heading
+          title="Completed"
+          description="Picked up and shipped orders."
+        />
+      ) : (
+        <>
+          <Heading title="Orders">
+            <ViewSwitch board={board} />
+            <Button asChild className="min-h-11 px-5 shadow-sm">
+              <Link to={board ? "/orders/new?view=kanban" : "/orders/new"}>
+                <Plus size={19} />
+                New order
+              </Link>
+            </Button>
+          </Heading>
+          <div
+            className="order-counts mb-4 sm:mb-6 grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-4 xl:grid-cols-5"
+            aria-label="Order totals"
           >
-            <span
-              className={
-                "grid size-9 shrink-0 place-items-center rounded-xl 2xl:size-12 " +
-                colour
-              }
-            >
-              <Icon strokeWidth={1.8} className="size-5 2xl:size-6" />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-xs font-medium text-[#726c7e] xl:text-sm">
-                {label}
-              </span>
-              <strong className="mt-0.5 block text-lg leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-2xl 2xl:text-[26px]">
-                {value}
-              </strong>
-            </span>
-          </button>
-        ))}
-        <PrintPipeline orders={orders} board={board} />
-      </div>
+            {cards.map(
+              ({ label, value, icon: Icon, colour, selected, apply }) => (
+                <button
+                  key={label}
+                  aria-pressed={selected}
+                  onClick={() => {
+                    clear();
+                    apply();
+                  }}
+                  className={
+                    "flex items-center gap-2.5 rounded-2xl border bg-white px-3 py-3.5 text-left transition sm:gap-4 sm:p-5 md:gap-2.5 md:p-3.5 2xl:gap-4 2xl:p-5 " +
+                    (selected
+                      ? "border-[#aa96db] ring-1 ring-[#d6c9f0]"
+                      : "border-[#e6e3ee] hover:border-[#bcaadb]")
+                  }
+                >
+                  <span
+                    className={
+                      "grid size-9 shrink-0 place-items-center rounded-xl 2xl:size-12 " +
+                      colour
+                    }
+                  >
+                    <Icon strokeWidth={1.8} className="size-5 2xl:size-6" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-xs font-medium text-[#726c7e] xl:text-sm">
+                      {label}
+                    </span>
+                    <strong className="mt-0.5 block text-lg leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-2xl 2xl:text-[26px]">
+                      {value}
+                    </strong>
+                  </span>
+                </button>
+              ),
+            )}
+            <PrintPipeline orders={orders} board={board} />
+          </div>
+        </>
+      )}
       <section className="orders overflow-hidden rounded-2xl border border-[#e5e2eb] bg-white shadow-[0_3px_12px_#39295304]">
         <div
-          className="order-filters"
+          className={
+            completed
+              ? "order-filters @[580px]:grid-cols-3! @[885px]:grid-cols-[1fr_180px_180px]!"
+              : "order-filters"
+          }
           data-expanded={expanded}
           data-board={board}
         >
@@ -273,24 +254,44 @@ export function Orders() {
               onClick={() => setExpanded(!expanded)}
             >
               <SlidersHorizontal size={17} /> Filters
-              {(stage || payment || due) && (
+              {(stage || payment || due || method) && (
                 <span className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-white bg-[#7856bc]" />
               )}
             </Button>
           </div>
-          <Picker
-            aria-label="Production status"
-            value={stage}
-            onPick={(v) => {
-              setStage(v);
-              setPage(0);
-            }}
-            choices={
-              board
-                ? [["", "All active stages"], ...boardStages]
-                : [["", "All stages"], ["active", "In progress"], ...workStages]
-            }
-          />
+          {completed ? (
+            <Picker
+              aria-label="Fulfilment"
+              value={method}
+              onPick={(v) => {
+                setMethod(v);
+                setPage(0);
+              }}
+              choices={[
+                ["", "All methods"],
+                ["pickup", "Picked up"],
+                ["postage", "Shipped"],
+              ]}
+            />
+          ) : (
+            <Picker
+              aria-label="Production status"
+              value={stage}
+              onPick={(v) => {
+                setStage(v);
+                setPage(0);
+              }}
+              choices={
+                board
+                  ? [["", "All active stages"], ...boardStages]
+                  : [
+                      ["", "All stages"],
+                      ["active", "In progress"],
+                      ...listStages,
+                    ]
+              }
+            />
+          )}
           <Picker
             aria-label="Payment status"
             value={payment}
@@ -307,40 +308,32 @@ export function Orders() {
               "Credit",
             ]}
           />
-          <Picker
-            aria-label="Due date filter"
-            value={due}
-            onPick={(v) => {
-              setDue(v);
-              setPage(0);
-            }}
-            choices={[
-              ["", "All due dates"],
-              ["late", "Overdue"],
-              ["today", "Due today"],
-              ["week", "Next 7 days"],
-              ["none", "No due date"],
-            ]}
-          />
-          {!board && (
+          {!completed && (
             <Picker
-              aria-label="Sort orders"
-              className="mobile-sort"
-              value={key + (ascending ? "+" : "-")}
+              aria-label="Due date filter"
+              value={due}
               onPick={(v) => {
-                setKey(v.slice(0, -1) as SortKey);
-                setAscending(v.endsWith("+"));
+                setDue(v);
                 setPage(0);
               }}
-              choices={Object.entries(sortLabels).flatMap(([k, v]) =>
-                ["-", "+"].map(
-                  (d) => [k + d, v + " " + (d === "-" ? "↓" : "↑")] as const,
-                ),
-              )}
+              choices={[
+                ["", "All due dates"],
+                ["late", "Overdue"],
+                ["today", "Due today"],
+                ["week", "Next 7 days"],
+                ["none", "No due date"],
+              ]}
+            />
+          )}
+          {!board && (
+            <OrderSortPicker
+              completed={completed}
+              sort={sort}
+              onSort={changeSort}
             />
           )}
         </div>
-        {(query || stage || payment || due) && (
+        {filtered && (
           <div className="flex items-center justify-between px-5 pb-4 text-sm text-[#716a7e]">
             <span>
               {rows.length} matching {rows.length === 1 ? "order" : "orders"}
@@ -351,84 +344,64 @@ export function Orders() {
           </div>
         )}
         {board ? (
-          orders.length > 0 && <Kanban rows={rows} day={day} filter={stage} />
+          q.data.length > 0 && <Kanban rows={rows} day={day} filter={stage} />
         ) : (
-          <table aria-label="Orders">
-            <thead>
-              <tr>
-                {column("reference")}
-                {column("customer")}
-                <th scope="col">Items</th>
-                {column("dueDate")}
-                {column("stage")}
-                {column("totalCents")}
-                {column("balanceCents")}
-                <th aria-label="Open" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.slice(start, start + pageSize).map((o) => (
-                <OrderRow key={o.id} order={o} day={day} />
-              ))}
-            </tbody>
-          </table>
+          <OrderTable
+            orders={rows}
+            completed={completed}
+            day={day}
+            sort={sort}
+            onSort={changeSort}
+            page={page}
+            setPage={setPage}
+          />
         )}
-        {!rows.length && (!board || !orders.length) ? (
+        {!rows.length && (!board || !q.data.length) && (
           <div className="flex flex-col items-center gap-3 border-t border-[#eeebf2] px-6 py-16 text-center">
             <span className="grid size-16 place-items-center rounded-full bg-[#f2edfd] text-[#8067bf]">
               <PackageOpen size={30} strokeWidth={1.6} />
             </span>
-            <h2 className="display text-2xl">
-              {orders.length
-                ? "No matching orders"
-                : "Your first order starts here"}
-            </h2>
-            <p className="max-w-sm text-sm text-[#726b80]">
-              {orders.length
-                ? "Try a different name, item or filter."
-                : "Start with an enquiry or add a confirmed order. You can attach photos and notes once you’ve saved."}
-            </p>
             {orders.length ? (
-              <Button variant="outline" onClick={clear}>
-                Clear filters
-              </Button>
+              <>
+                <h2 className="display text-2xl">No matching orders</h2>
+                <p className="text-sm text-[#726b80]">
+                  Try a different name, item or filter.
+                </p>
+                <Button variant="outline" onClick={clear}>
+                  Clear filters
+                </Button>
+              </>
+            ) : completed ? (
+              <>
+                <h2 className="display text-2xl">No completed orders yet</h2>
+                <p className="text-sm text-[#726b80]">
+                  Orders appear here when you mark them picked up or shipped.
+                </p>
+              </>
+            ) : q.data.length ? (
+              <>
+                <h2 className="display text-2xl">All orders completed</h2>
+                <Button variant="outline" asChild>
+                  <Link to="/completed">View completed orders</Link>
+                </Button>
+              </>
             ) : (
-              <Button variant="outline" asChild>
-                <Link to={board ? "/orders/new?view=kanban" : "/orders/new"}>
-                  Create first order
-                </Link>
-              </Button>
+              <>
+                <h2 className="display text-2xl">
+                  Your first order starts here
+                </h2>
+                <p className="max-w-sm text-sm text-[#726b80]">
+                  Start with an enquiry or add a confirmed order. You can attach
+                  photos and notes once you’ve saved.
+                </p>
+                <Button variant="outline" asChild>
+                  <Link to={board ? "/orders/new?view=kanban" : "/orders/new"}>
+                    Create first order
+                  </Link>
+                </Button>
+              </>
             )}
           </div>
-        ) : (
-          !board && (
-            <footer className="flex items-center justify-between border-t border-[#edeaf2] px-5 py-3 text-[13px] text-[#736c82]">
-              <span>
-                {start + 1}–{Math.min(start + pageSize, rows.length)} of{" "}
-                {rows.length} {rows.length === 1 ? "order" : "orders"}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  className="min-h-8 rounded-lg p-2 disabled:opacity-40"
-                  aria-label="Previous page"
-                  disabled={!current}
-                  onClick={() => setPage(current - 1)}
-                >
-                  <ChevronLeft size={15} />
-                </Button>
-                <Button
-                  className="min-h-8 rounded-lg p-2 disabled:opacity-40"
-                  variant="outline"
-                  aria-label="Next page"
-                  disabled={start + pageSize >= rows.length}
-                  onClick={() => setPage(current + 1)}
-                >
-                  <ChevronRight size={15} />
-                </Button>
-              </div>
-            </footer>
-          )
         )}
       </section>
     </>

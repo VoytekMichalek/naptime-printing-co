@@ -8,9 +8,15 @@ Open Orders and choose New order. Select an existing customer or use Add custome
 
 ## Find work
 
-Each row in Orders shows every item and its quantity. Search by customer, item, source or order number. In progress hides completed and cancelled orders. Next 7 days includes today. Outstanding shows orders with money owing, excluding enquiries and cancellations. Use Clear filters to start again.
+Each row in Orders shows every item and its quantity. Search by customer, item, source or order number. In progress hides cancellations. Next 7 days includes today. Outstanding shows money owing on jobs still in Orders, excluding enquiries and cancellations. Use Clear filters to start again.
 
 Select the Stage heading to sort by production progress, starting with enquiries. Select it again to reverse the order. On a phone, open Filters and choose Stage ↑ or Stage ↓ under Sort orders.
+
+## Find a completed order
+
+Choose Completed in the menu to see picked up and shipped orders, most recent handover first. Orders marked Ready for pickup or Ready to ship stay in Orders until you record the handover.
+
+Search by customer, item, source or order number. Use All methods to choose Picked up or Shipped. To find unpaid balances, choose Outstanding under All payments. On a phone, tap Filters first. Open any order to see its files and history or record a payment.
 
 ## Check print time
 
@@ -26,7 +32,7 @@ Drag a card up or down its column to put the most urgent jobs at the top. On a p
 
 To change stage, drag the card to another column or tap the dots and choose a stage. Review the change before confirming. Open the order to approve a draft or record printing progress for each item. A partly printed order stays in Approved.
 
-Use the dots or open the order to record shipping, pickup or cancellation. The card leaves the board. Choose All orders to see the full list, including completed and cancelled orders.
+Use the dots or open the order to record shipping, pickup or cancellation. The card leaves the board. Pickups and shipments move to Completed. To find a cancelled order, choose Order list and filter by Cancelled.
 
 Look in Awaiting vinyl cutting for printed jobs that still need vinyl. Ready for pickup or shipping brings finished jobs together in one queue. Each card says Ready for pickup or Ready to ship so you can see what to do next.
 

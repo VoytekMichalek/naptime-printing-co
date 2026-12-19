@@ -186,7 +186,6 @@ test("Orders lists every line and sorts stages in both workflow directions", asy
     "Cut · Print pending",
     "Awaiting vinyl cutting",
     "Ready for pickup",
-    "Shipped / Picked Up",
     "Cancelled",
   ];
   const displayed = table.locator("tbody .stage");
@@ -281,7 +280,7 @@ test("one ready queue covers pickup and postage while vinyl work stays separate"
   ).toBeVisible();
 });
 
-test("Kanban keeps active stages in place and moves completed jobs into the list", async ({
+test("Kanban keeps active stages in place and moves pickups to Completed", async ({
   page,
 }, info) => {
   await session(page);
@@ -315,6 +314,12 @@ test("Kanban keeps active stages in place and moves completed jobs into the list
   await page.goto("/admin/orders");
   const list = page.getByRole("table", { name: "Orders" });
   await expect(list).toContainText("Ready sign");
+  await expect(page.getByRole("button", { name: /^Order list/ })).toContainText(
+    "2",
+  );
+  await expect(
+    page.getByRole("button", { name: /^Outstanding/ }),
+  ).toContainText("$5.00");
   await choose(page, "Production status", "Cancelled");
   await expect(list).toContainText("Cancelled sign");
   await expect(list).not.toContainText("Ready sign");
@@ -359,8 +364,22 @@ test("Kanban keeps active stages in place and moves completed jobs into the list
   await page.getByRole("button", { name: "Confirm move" }).click();
   await expect(board.getByRole("article")).toHaveCount(0);
   await expect(board.getByRole("region")).toHaveCount(5);
-  await page.getByRole("button", { name: /^All orders/ }).click();
-  await expect(list).toContainText("Ready sign");
-  await expect(list).toContainText("Shipped / Picked Up");
+  await page.getByRole("button", { name: /^Order list/ }).click();
   await expect(list).toContainText("Cancelled sign");
+  await expect(list).not.toContainText("Ready sign");
+  await expect(page.getByRole("button", { name: /^Order list/ })).toContainText(
+    "1",
+  );
+  await expect(
+    page.getByRole("button", { name: /^Outstanding/ }),
+  ).toContainText("$0.00");
+  const menu = page.getByRole("button", { name: "Toggle menu" });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole("link", { name: "Completed", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/completed$/);
+  const completed = page.getByRole("table", { name: "Completed orders" });
+  await expect(completed).toContainText("Ready sign");
+  await expect(completed).toContainText("Picked up");
+  await expect(completed).toContainText("$5.00");
+  await expect(completed).not.toContainText("Cancelled sign");
 });

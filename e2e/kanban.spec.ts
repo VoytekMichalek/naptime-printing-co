@@ -158,8 +158,13 @@ test("Kanban keeps dragged priorities across reload, supports keyboard moves and
   await button("List").click();
   const table = page.getByRole("table", { name: "Orders" });
   await expect(table).toBeVisible();
-  await expect(table).toContainText("Dylan Hill");
   await expect(table).toContainText("Kim Grey");
+  await expect(table).not.toContainText("Dylan Hill");
+  await page.goto("/admin/completed");
+  const completed = page.getByRole("table", { name: "Completed orders" });
+  await expect(completed).toContainText("Dylan Hill");
+  await expect(completed).toContainText("Date unknown");
+  await expect(completed.locator("tbody tr")).toHaveCount(1);
 });
 
 test("dragging down a long column scrolls to orders beyond the visible cards", async ({

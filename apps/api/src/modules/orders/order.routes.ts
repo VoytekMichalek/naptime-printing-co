@@ -67,6 +67,7 @@ orderRouter.get("/", async (req, res) => {
       vinylCut: true,
       dueDate: true,
       fulfilment: true,
+      fulfilmentDate: true,
       postageCents: true,
       notes: true,
       customer: { select: { name: true } },

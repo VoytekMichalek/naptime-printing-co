@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import {
   ShoppingBag,
+  PackageCheck,
   Package,
   Wallet,
   ChartNoAxesCombined,
@@ -147,6 +148,7 @@ export function Shell({ user }: { user: Person }) {
         </Link>
         <nav className="space-y-1" aria-label="Studio">
           {nav("orders", "Orders", ShoppingBag)}
+          {nav("completed", "Completed", PackageCheck)}
           {nav("customers", "Customers", Users)}
           {nav("products", "Products", Package)}
           {nav("finances", "Finances", Wallet)}

@@ -4,6 +4,8 @@ A private order book for personalised prints. Open [Orders](http://localhost:301
 
 Switch to [Kanban](http://localhost:3017/admin/orders?view=kanban) to prioritise jobs within each stage. Drag a card up or down, or tap its grip for move controls. The [studio guide](docs/user-guide/getting-started.md) covers both views.
 
+Open [Completed](http://localhost:3017/admin/completed) to find picked up and shipped orders, check handover dates or follow up on unpaid balances.
+
 Use [Finances](http://localhost:3017/admin/finances) to record payments against orders, log supply purchases and compare receipts with paid supply costs. The [finance guide](docs/user-guide/finances.md) explains which amounts count in each period.
 
 Open [Reports](http://localhost:3017/admin/reports) for cash flow, period comparisons, product demand, production queues and CSV exports. See the [reports guide](docs/user-guide/reports.md).

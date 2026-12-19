@@ -2,6 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ChevronRight, Image, MessageSquareText, Package } from "lucide-react";
 import {
   awaitingVinyl,
+  handover,
   money,
   readyForHandover,
   statusLabel,
@@ -17,7 +18,7 @@ const tags: Record<string, string> = {
   Approved: "bg-[#e1eefc] text-[#2d6197]",
   [awaitingVinyl]: "bg-[#fff0ca] text-[#895817]",
   [readyForHandover]: "bg-[#d8f5f5] text-[#126466]",
-  "Shipped / Picked Up": "bg-[#dff6eb] text-[#157352]",
+  [handover]: "bg-[#dff6eb] text-[#157352]",
   Cancelled: "bg-[#ececf2] text-[#665f70]",
 };
 export function Stage({
@@ -63,7 +64,8 @@ export function OrderRow({
   day: string;
 }) {
   const navigate = useNavigate();
-  const path = "/orders/" + o.id;
+  const completed = o.stage === handover;
+  const path = "/orders/" + o.id + (completed ? "?view=completed" : "");
   const paymentColour =
     o.stage === "Enquiry"
       ? "text-[#84748e]"
@@ -158,19 +160,35 @@ export function OrderRow({
           </div>
         </div>
       </td>
-      <td className="due">
-        <span className={overdue(o, day) ? "font-semibold text-[#b64656]" : ""}>
-          {o.dueDate ? dateLabel(o.dueDate) : "No due date"}
-        </span>
-        <small>
-          {overdue(o, day) ? (
-            <b className="font-semibold text-[#b64656]">Overdue · </b>
-          ) : null}
-          {o.fulfilment === "pickup" ? "Pickup" : "Postage"}
-        </small>
-      </td>
+      {completed ? (
+        <td className="due">
+          <span className="mobile-label">Completed </span>
+          {o.fulfilmentDate ? dateLabel(o.fulfilmentDate) : "Date unknown"}
+        </td>
+      ) : (
+        <td className="due">
+          <span
+            className={overdue(o, day) ? "font-semibold text-[#b64656]" : ""}
+          >
+            {o.dueDate ? dateLabel(o.dueDate) : "No due date"}
+          </span>
+          <small>
+            {overdue(o, day) ? (
+              <b className="font-semibold text-[#b64656]">Overdue · </b>
+            ) : null}
+            {o.fulfilment === "pickup" ? "Pickup" : "Postage"}
+          </small>
+        </td>
+      )}
       <td className="stage">
-        <OrderStage order={o} />
+        {completed ? (
+          <Stage
+            stage={handover}
+            label={o.fulfilment === "pickup" ? "Picked up" : "Shipped"}
+          />
+        ) : (
+          <OrderStage order={o} />
+        )}
         {o.stage === "Approved" &&
           (o.printedCount > 0 || o.partialPrints > 0) && (
             <small className="text-[#674da5]">Partially printed</small>

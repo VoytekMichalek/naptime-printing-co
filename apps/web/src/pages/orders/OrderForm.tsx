@@ -110,10 +110,11 @@ export function OrderForm({
       o ? details : { ...details, initialStage },
       o ? "PUT" : "POST",
     );
+    const view = params.get("view");
     navigate(
       "/orders/" +
         saved.id +
-        (params.get("view") === "kanban" ? "?view=kanban" : ""),
+        (view === "kanban" || view === "completed" ? "?view=" + view : ""),
     );
   }, done);
   const v = form.watch();

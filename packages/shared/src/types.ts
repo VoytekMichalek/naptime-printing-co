@@ -151,6 +151,7 @@ export type OrderSummary = Pick<
   | "stage"
   | "vinylCut"
   | "fulfilment"
+  | "fulfilmentDate"
   | "totalCents"
   | "balanceCents"
   | "paymentStatus"

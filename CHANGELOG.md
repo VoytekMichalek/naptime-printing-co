@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 — 20 December 2026
+
+- Mark an order picked up or shipped to move it from Orders to Completed. Past pickups and shipments are already there, with the latest handovers first.
+- Search Completed by customer, item, source or order number. Filter by pickup, shipping or payment status and open an order to check its history or record a payment.
+- If you marked a handover too soon, return the order to Ready for pickup or Ready to ship to put it back in Orders.
+
 ## 0.1.0 — 18 December 2026
 
 - Prioritise work in the new Kanban view. Drag cards up or down to save the order for everyone in the studio, or move jobs between the five active stages. Completed and cancelled orders stay in List.

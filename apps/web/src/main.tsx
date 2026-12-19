@@ -54,6 +54,10 @@ function App() {
             element={<Navigate to="/orders?stage=Enquiry" replace />}
           />
           <Route path="orders" element={<Orders />} />
+          <Route
+            path="completed"
+            element={<Orders key="completed" completed />}
+          />
           <Route path="orders/new" element={<NewOrder />} />
           <Route path="orders/:id" element={<OrderDetail />} />
           <Route path="account" element={<Account />} />

@@ -7,6 +7,7 @@ import {
 
 const activeStage = (stage: string) =>
   stage !== handover && stage !== "Cancelled";
+export const listStages = workStages.filter((stage) => stage !== handover);
 export const boardStages = workStages.filter(activeStage);
 export const openOrder = (o: OrderSummary) => activeStage(o.stage);
 export const overdue = (o: OrderSummary, today: string) =>
@@ -23,6 +24,8 @@ export const sortLabels = {
   customer: "Customer",
   dueDate: "Due date",
   stage: "Stage",
+  fulfilmentDate: "Completed",
+  fulfilment: "Method",
   totalCents: "Total",
   balanceCents: "Balance",
 };

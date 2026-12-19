@@ -188,7 +188,7 @@ export function Kanban({
           : message ||
             (rows.length
               ? "Drag cards to set priority. Tap the grip for more options."
-              : "No active orders to show. Open List to see all orders.")}
+              : "No active orders to show. Find pickups and shipments in Completed.")}
       </p>
       {!dialog && move.error && <ErrorState error={move.error} />}
       <div

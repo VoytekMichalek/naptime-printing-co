@@ -252,9 +252,18 @@ it("requires the vinyl milestone only for marked orders and saves the handover d
     await stage("Shipped / Picked Up", 400);
     const completed = await stage("Shipped / Picked Up", 200, date);
     expect(completed.fulfilmentDate).toBe(date.fulfilmentDate);
+    const summary = async () =>
+      (await c.get("/admin/orders?q=" + order.reference).expect(200)).body[0];
+    expect(await summary()).toMatchObject({
+      id: order.id,
+      stage: "Shipped / Picked Up",
+      fulfilment: "postage",
+      fulfilmentDate: date.fulfilmentDate,
+    });
     expect(
       (await stage(requiresVinyl ? "Vinyl cut" : "Printed")).fulfilmentDate,
     ).toBeNull();
+    expect((await summary()).fulfilmentDate).toBeNull();
   }
 });
 
