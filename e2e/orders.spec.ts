@@ -51,11 +51,17 @@ test("new customer, notes and two photos stay with an order after reopening", as
     .getByRole("main")
     .getByRole("link", { name: "Orders", exact: true })
     .click();
-  await expect(
-    page.locator("table").getByText("Charlie Example"),
-  ).toBeVisible();
-  await expect(page.getByLabel("2 notes")).toBeVisible();
-  await expect(page.getByLabel("2 photos")).toBeVisible();
+  const board = page.getByRole("region", { name: "Order board" });
+  await expect(board).toContainText("Charlie Example");
+  await expect(board).toContainText("$43.50 owing");
+  if (info.project.name === "desktop") {
+    await page.getByRole("button", { name: "List", exact: true }).click();
+    await expect(
+      page.locator("table").getByText("Charlie Example"),
+    ).toBeVisible();
+    await expect(page.getByLabel("2 notes")).toBeVisible();
+    await expect(page.getByLabel("2 photos")).toBeVisible();
+  }
   await page.getByLabel("Search orders").fill("Missing");
   await expect(page.getByText("No matching orders")).toBeVisible();
   await page.getByLabel("Search orders").fill("Birthday");
@@ -72,7 +78,7 @@ test("new customer, notes and two photos stay with an order after reopening", as
     path: ".local/crm-" + info.project.name + ".png",
     fullPage: true,
   });
-  await page.locator("table").getByText("Charlie Example").click();
+  await page.getByText("Charlie Example", { exact: true }).click();
   await page.reload();
   await expect(page.getByText("Use the lavender filament")).toBeVisible();
   await expect(page.getByRole("img", { name: "moon.png" })).toHaveJSProperty(
@@ -151,8 +157,22 @@ test("Orders lists every line and sorts stages in both workflow directions", asy
   } finally {
     await db.$disconnect();
   }
-  await page.goto("/admin/orders");
+  await page.goto("/admin/orders?view=list");
   const table = page.getByRole("table", { name: "Orders" });
+  if (info.project.name !== "desktop") {
+    const board = page.getByRole("region", { name: "Order board" });
+    await expect(board).toBeVisible();
+    await expect(table).toHaveCount(0);
+    const design = board.getByRole("region", { name: "Design", exact: true });
+    await expect(design.getByRole("listitem")).toHaveText(
+      lines.map((name, i) => i + 1 + "× " + name),
+    );
+    await page.getByLabel("Search orders").fill("Matching bag tag");
+    await expect(board.getByRole("article")).toHaveCount(1);
+    await expect(design.getByRole("listitem")).toHaveCount(3);
+    await page.getByRole("button", { name: "Clear search" }).click();
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
   const items = table
     .getByRole("listitem")
     .filter({ hasText: /Name sign|School board|Matching bag tag/ });
@@ -185,7 +205,7 @@ test("Orders lists every line and sorts stages in both workflow directions", asy
     "Approved",
     "Cut · Print pending",
     "Awaiting vinyl cutting",
-    "Ready for pickup",
+    "Ready",
     "Cancelled",
   ];
   const displayed = table.locator("tbody .stage");
@@ -211,7 +231,7 @@ test("one ready queue covers pickup and postage while vinyl work stays separate"
 }, info) => {
   await session(page);
   const db = database();
-  const ready = "Ready for pickup or shipping";
+  const ready = "Ready";
   const waiting = "Awaiting vinyl cutting";
   try {
     for (const [name, fulfilment, needsVinyl, cut] of [
@@ -247,8 +267,8 @@ test("one ready queue covers pickup and postage while vinyl work stays separate"
     page.getByRole("region", { name, exact: true });
   const cards = lane(ready).getByRole("article");
   await expect(cards).toHaveCount(2);
-  await expect(cards.first()).toContainText("Ready to ship");
-  await expect(cards.last()).toContainText("Ready for pickup");
+  await expect(cards.first()).toContainText("Shipping");
+  await expect(cards.last()).toContainText("Pickup");
   await expect(lane(waiting)).toContainText("Alex Lee");
   await expect(lane("Vinyl cut")).toHaveCount(0);
   for (const name of [waiting, ready]) {
@@ -266,16 +286,24 @@ test("one ready queue covers pickup and postage while vinyl work stays separate"
   await expect(cards.first()).toContainText("Jordan Hill");
   await page.reload();
   await expect(cards.first()).toContainText("Jordan Hill");
-  await page.getByRole("button", { name: "List", exact: true }).click();
-  await choose(page, "Production status", ready);
-  await expect(page.locator("tbody .stage")).toHaveText([
-    "Ready to ship",
-    "Ready for pickup",
-  ]);
-  await page.getByRole("link", { name: "NP-00002" }).click();
+  if (info.project.name === "desktop") {
+    await page.getByRole("button", { name: "List", exact: true }).click();
+    await choose(page, "Production status", ready);
+    await expect(page.locator("tbody .stage")).toHaveText(["Ready", "Ready"]);
+    await expect(page.locator("tbody .due small")).toHaveText([
+      "Postage",
+      "Pickup",
+    ]);
+    await page.getByRole("link", { name: "NP-00002" }).click();
+  } else {
+    await choose(page, "Production status", ready);
+    await expect(cards).toHaveCount(2);
+    await expect(lane(waiting)).toHaveCount(0);
+    await cards.getByText("Taylor Bell").click();
+  }
   await expect(
     page.getByRole("button", {
-      name: "Change status, currently Ready to ship",
+      name: "Change status, currently Ready",
     }),
   ).toBeVisible();
 });
@@ -313,17 +341,22 @@ test("Kanban keeps active stages in place and moves pickups to Completed", async
   }
   await page.goto("/admin/orders");
   const list = page.getByRole("table", { name: "Orders" });
-  await expect(list).toContainText("Ready sign");
-  await expect(page.getByRole("button", { name: /^Order list/ })).toContainText(
-    "2",
-  );
-  await expect(
-    page.getByRole("button", { name: /^Outstanding/ }),
-  ).toContainText("$5.00");
-  await choose(page, "Production status", "Cancelled");
-  await expect(list).toContainText("Cancelled sign");
-  await expect(list).not.toContainText("Ready sign");
-  await page.getByRole("button", { name: "Kanban" }).click();
+  const orderList = page.getByRole("button", { name: /^Order list/ });
+  const outstanding = page.getByRole("button", { name: /^Outstanding/ });
+  await expect(outstanding).toContainText("$5.00");
+  if (info.project.name === "desktop") {
+    await expect(orderList).toContainText("2");
+    await orderList.click();
+    await expect(list).toContainText("Ready sign");
+    await choose(page, "Production status", "Cancelled");
+    await expect(list).toContainText("Cancelled sign");
+    await expect(list).not.toContainText("Ready sign");
+    await expect(outstanding).toContainText("$0.00");
+    await page.getByRole("button", { name: "Kanban" }).click();
+  } else {
+    await expect(orderList).toHaveCount(0);
+    await page.getByRole("button", { name: "Filters and sort" }).click();
+  }
   const board = page.getByRole("region", { name: "Order board" });
   await expect(board.getByRole("region")).toHaveCount(5);
   await expect(board.getByRole("article")).toHaveCount(1);
@@ -364,15 +397,16 @@ test("Kanban keeps active stages in place and moves pickups to Completed", async
   await page.getByRole("button", { name: "Confirm move" }).click();
   await expect(board.getByRole("article")).toHaveCount(0);
   await expect(board.getByRole("region")).toHaveCount(5);
-  await page.getByRole("button", { name: /^Order list/ }).click();
-  await expect(list).toContainText("Cancelled sign");
-  await expect(list).not.toContainText("Ready sign");
-  await expect(page.getByRole("button", { name: /^Order list/ })).toContainText(
-    "1",
-  );
-  await expect(
-    page.getByRole("button", { name: /^Outstanding/ }),
-  ).toContainText("$0.00");
+  if (info.project.name === "desktop") {
+    await orderList.click();
+    await expect(list).toContainText("Cancelled sign");
+    await expect(list).not.toContainText("Ready sign");
+    await expect(orderList).toContainText("1");
+  } else {
+    await expect(list).toHaveCount(0);
+    await expect(board).not.toContainText("Cancelled sign");
+  }
+  await expect(outstanding).toContainText("$0.00");
   const menu = page.getByRole("button", { name: "Toggle menu" });
   if (await menu.isVisible()) await menu.click();
   await page.getByRole("link", { name: "Completed", exact: true }).click();

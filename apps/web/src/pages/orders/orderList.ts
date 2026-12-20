@@ -1,12 +1,15 @@
 import {
   handover,
   workStages,
+  stageLabel,
   workStage,
   type OrderSummary,
 } from "@naptime/shared";
 
 const activeStage = (stage: string) =>
   stage !== handover && stage !== "Cancelled";
+export const stageChoice = (stage: string) =>
+  [stage, stageLabel(stage)] as const;
 export const listStages = workStages.filter((stage) => stage !== handover);
 export const boardStages = workStages.filter(activeStage);
 export const openOrder = (o: OrderSummary) => activeStage(o.stage);

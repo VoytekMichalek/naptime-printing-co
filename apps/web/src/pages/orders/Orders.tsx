@@ -1,6 +1,6 @@
 import { Kanban, ViewSwitch } from "./Kanban";
 import { Picker } from "../../components/ui/Picker";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -28,6 +28,7 @@ import { PrintPipeline } from "./PrintPipeline";
 import { OrderTable, OrderSortPicker, type OrderSort } from "./OrderTable";
 import {
   listStages,
+  stageChoice,
   boardStages,
   dueSoon,
   openOrder,
@@ -36,11 +37,18 @@ import {
 } from "./orderList";
 import "./orders.css";
 
+const desktop = window.matchMedia("(min-width: 64rem)");
+function watchDesktop(onChange: () => void) {
+  desktop.addEventListener("change", onChange);
+  return () => desktop.removeEventListener("change", onChange);
+}
+
 export function Orders({ completed = false }: { completed?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState("");
   const [params, setParams] = useSearchParams();
-  const board = !completed && params.get("view") === "kanban";
+  const canList = useSyncExternalStore(watchDesktop, () => desktop.matches);
+  const board = !completed && (!canList || params.get("view") !== "list");
   const [stageFilter, setStage] = useState(
     !completed && params.get("stage") === "Enquiry" ? "Enquiry" : "",
   );
@@ -69,26 +77,48 @@ export function Orders({ completed = false }: { completed?: boolean }) {
   const orders = q.data.filter((o) => (o.stage === handover) === completed);
   const activeOrders = orders.filter(openOrder);
   const visibleOrders = board ? activeOrders : orders;
+  // Both summaries and the print breakdown use the same production and due-date filters.
+  const scopedOrders = visibleOrders.filter(
+    (o) =>
+      (!stage ||
+        (stage === "active" ? openOrder(o) : workStage(o) === stage)) &&
+      (!due ||
+        (due === "week"
+          ? dueSoon(o, day)
+          : due === "late"
+            ? overdue(o, day)
+            : due === "today"
+              ? openOrder(o) && o.dueDate === day
+              : !o.dueDate)),
+  );
   const cards = completed
     ? []
     : [
-        {
-          label: "Order list",
-          value: orders.length,
-          icon: ShoppingBag,
-          colour: "bg-[#ede6ff] text-[#7957c3]",
-          selected: !board && !stage && !payment && !due,
-          apply: () => {
-            if (board) setParams({}, { replace: true });
-          },
-        },
+        ...(canList
+          ? [
+              {
+                label: "Order list",
+                value: orders.length,
+                icon: ShoppingBag,
+                colour: "bg-[#ede6ff] text-[#7957c3]",
+                selected: !board && !stage && !due,
+                apply: () => {
+                  clear();
+                  if (board) setParams({ view: "list" }, { replace: true });
+                },
+              },
+            ]
+          : []),
         {
           label: "In progress",
           value: activeOrders.length,
           icon: Printer,
           colour: "bg-[#e2f0ff] text-[#4378b7]",
-          selected: board ? !stage && !payment && !due : stage === "active",
-          apply: () => setStage(board ? "" : "active"),
+          selected: !due && (board ? !stage : stage === "active"),
+          apply: () => {
+            clear();
+            setStage(board ? "" : "active");
+          },
         },
         {
           label: "Next 7 days",
@@ -96,19 +126,26 @@ export function Orders({ completed = false }: { completed?: boolean }) {
           icon: CalendarClock,
           colour: "bg-[#ffeadc] text-[#b76239]",
           selected: due === "week",
-          apply: () => setDue("week"),
+          apply: () => {
+            clear();
+            setDue("week");
+          },
         },
         {
-          label: board ? "Owing on active orders" : "Outstanding",
+          label: "Outstanding",
           value: money(
-            visibleOrders
+            scopedOrders
               .filter(outstanding)
               .reduce((sum, o) => sum + o.balanceCents, 0),
           ),
           icon: CircleDollarSign,
           colour: "bg-[#dff4eb] text-[#258467]",
           selected: payment === "owing",
-          apply: () => setPayment("owing"),
+          apply: () => {
+            setSearch("");
+            setPage(0);
+            setPayment(payment === "owing" ? "" : "owing");
+          },
         },
       ];
   function clear() {
@@ -120,7 +157,7 @@ export function Orders({ completed = false }: { completed?: boolean }) {
     setSearch("");
   }
   const query = search.trim().toLowerCase();
-  const rows = visibleOrders.filter(
+  const rows = scopedOrders.filter(
     (o) =>
       (!query ||
         [
@@ -130,20 +167,10 @@ export function Orders({ completed = false }: { completed?: boolean }) {
           ...o.items.map((i) => i.description),
         ].some((v) => v.toLowerCase().includes(query))) &&
       (!method || o.fulfilment === method) &&
-      (!stage ||
-        (stage === "active" ? openOrder(o) : workStage(o) === stage)) &&
       (!payment ||
         (payment === "owing"
           ? outstanding(o)
-          : o.stage !== "Enquiry" && o.paymentStatus === payment)) &&
-      (!due ||
-        (due === "week"
-          ? dueSoon(o, day)
-          : due === "late"
-            ? overdue(o, day)
-            : due === "today"
-              ? openOrder(o) && o.dueDate === day
-              : !o.dueDate)),
+          : o.stage !== "Enquiry" && o.paymentStatus === payment)),
   );
   const filtered = query || stage || payment || due || method;
   return (
@@ -156,9 +183,9 @@ export function Orders({ completed = false }: { completed?: boolean }) {
       ) : (
         <>
           <Heading title="Orders">
-            <ViewSwitch board={board} />
+            {canList && <ViewSwitch board={board} />}
             <Button asChild className="min-h-11 px-5 shadow-sm">
-              <Link to={board ? "/orders/new?view=kanban" : "/orders/new"}>
+              <Link to="/orders/new">
                 <Plus size={19} />
                 New order
               </Link>
@@ -173,10 +200,7 @@ export function Orders({ completed = false }: { completed?: boolean }) {
                 <button
                   key={label}
                   aria-pressed={selected}
-                  onClick={() => {
-                    clear();
-                    apply();
-                  }}
+                  onClick={apply}
                   className={
                     "flex items-center gap-2.5 rounded-2xl border bg-white px-3 py-3.5 text-left transition sm:gap-4 sm:p-5 md:gap-2.5 md:p-3.5 2xl:gap-4 2xl:p-5 " +
                     (selected
@@ -203,7 +227,10 @@ export function Orders({ completed = false }: { completed?: boolean }) {
                 </button>
               ),
             )}
-            <PrintPipeline orders={orders} board={board} />
+            <PrintPipeline
+              orders={scopedOrders}
+              filtered={Boolean(stage || due)}
+            />
           </div>
         </>
       )}
@@ -283,11 +310,11 @@ export function Orders({ completed = false }: { completed?: boolean }) {
               }}
               choices={
                 board
-                  ? [["", "All active stages"], ...boardStages]
+                  ? [["", "All active stages"], ...boardStages.map(stageChoice)]
                   : [
                       ["", "All stages"],
                       ["active", "In progress"],
-                      ...listStages,
+                      ...listStages.map(stageChoice),
                     ]
               }
             />
@@ -344,7 +371,14 @@ export function Orders({ completed = false }: { completed?: boolean }) {
           </div>
         )}
         {board ? (
-          q.data.length > 0 && <Kanban rows={rows} day={day} filter={stage} />
+          orders.length > 0 && (
+            <Kanban
+              rows={rows}
+              day={day}
+              filter={stage}
+              filtered={Boolean(filtered)}
+            />
+          )
         ) : (
           <OrderTable
             orders={rows}
@@ -356,7 +390,7 @@ export function Orders({ completed = false }: { completed?: boolean }) {
             setPage={setPage}
           />
         )}
-        {!rows.length && (!board || !q.data.length) && (
+        {!rows.length && (!board || !orders.length) && (
           <div className="flex flex-col items-center gap-3 border-t border-[#eeebf2] px-6 py-16 text-center">
             <span className="grid size-16 place-items-center rounded-full bg-[#f2edfd] text-[#8067bf]">
               <PackageOpen size={30} strokeWidth={1.6} />
@@ -395,9 +429,7 @@ export function Orders({ completed = false }: { completed?: boolean }) {
                   photos and notes once you’ve saved.
                 </p>
                 <Button variant="outline" asChild>
-                  <Link to={board ? "/orders/new?view=kanban" : "/orders/new"}>
-                    Create first order
-                  </Link>
+                  <Link to="/orders/new">Create first order</Link>
                 </Button>
               </>
             )}

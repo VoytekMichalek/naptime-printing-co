@@ -53,7 +53,13 @@ test("product estimates track partial batches and single pieces across both view
   await page.goto("/admin/orders");
   await expect(total).toContainText("6h 15m");
   await page.getByLabel("Search orders").fill("absent");
-  await button("Kanban").click();
+  if (info.project.name === "desktop") {
+    await button("List").click();
+    await expect(total).toContainText("6h 15m");
+    await button("Kanban").click();
+  } else {
+    await expect(button("List")).toHaveCount(0);
+  }
   await expect(total).toContainText("6h 15m");
   await total.click();
   await expect(dialog).toContainText("5 units remaining");
@@ -102,4 +108,95 @@ test("product estimates track partial batches and single pieces across both view
   await expect(total).toContainText("0h");
   await total.click();
   await expect(dialog).toContainText("All confirmed printing is complete");
+});
+
+test("the selected orders determine the outstanding balance and print breakdown", async ({
+  page,
+}, info) => {
+  await page.clock.setFixedTime(new Date("2026-12-19T15:00:00Z")); // 20 December in Brisbane
+  await session(page);
+  const db = database();
+  try {
+    const product = await db.product.create({
+      data: {
+        name: "Sign",
+        category: "Studio",
+        slug: "sign",
+        printMinutes: 30,
+      },
+    });
+    for (const [name, dueDate, stage, quantity] of [
+      ["Due today", "2026-12-20", "Design", 1],
+      ["Six days away", "2026-12-26", "Approved", 2],
+      ["Later job", "2026-12-27", "Design", 3],
+      ["Quote only", "2026-12-21", "Enquiry", 4],
+      ["Cancelled job", "2026-12-20", "Cancelled", 5],
+    ] as const) {
+      await db.order.create({
+        data: {
+          customer: { create: { name } },
+          source: "Other",
+          fulfilment: "pickup",
+          stage,
+          dueDate,
+          items: {
+            create: {
+              productId: product.id,
+              description: "Door sign",
+              position: 0,
+              quantity,
+              unitPriceCents: 1000,
+            },
+          },
+        },
+      });
+    }
+  } finally {
+    await db.$disconnect();
+  }
+  await page.goto("/admin/orders");
+  const card = (name: RegExp) => page.getByRole("button", { name });
+  const board = page.getByRole("region", { name: "Order board" });
+  const week = card(/^Next 7 days/);
+  const owing = card(/^Outstanding/);
+  const printing = card(/^Print time left/);
+  async function totals(balance: string, duration: string) {
+    await expect(owing).toContainText(balance);
+    await expect(printing).toContainText(duration);
+  }
+  await expect(board.getByRole("article")).toHaveCount(4);
+  await totals("$60.00", "3h");
+  await week.click();
+  await expect(board.getByRole("article")).toHaveCount(3);
+  await totals("$30.00", "1h 30m");
+  await printing.click();
+  const breakdown = page.getByRole("dialog");
+  await expect(breakdown).toContainText("3 units remaining");
+  await expect(breakdown).toContainText("Due today");
+  await expect(breakdown).toContainText("Six days away");
+  await expect(breakdown).not.toContainText("Later job");
+  await breakdown.getByRole("button", { name: "Close dialog" }).click();
+  await owing.click();
+  await expect(week).toHaveAttribute("aria-pressed", "true");
+  await expect(board.getByRole("article")).toHaveCount(2);
+  await expect(board).not.toContainText("Later job");
+  await expect(board).not.toContainText("Quote only");
+  await totals("$30.00", "1h 30m");
+  await card(/^In progress/).click();
+  await expect(board.getByRole("article")).toHaveCount(4);
+  await totals("$60.00", "3h");
+  if (info.project.name === "desktop") {
+    await week.click();
+    await card(/^Order list/).click();
+    const table = page.getByRole("table", { name: "Orders" });
+    await expect(table).toContainText("Cancelled job");
+    await totals("$60.00", "3h");
+    await week.click();
+    await totals("$30.00", "1h 30m");
+    await expect(table).not.toContainText("Later job");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(table).toHaveCount(0);
+    await expect(board.getByRole("article")).toHaveCount(3);
+    await totals("$30.00", "1h 30m");
+  }
 });

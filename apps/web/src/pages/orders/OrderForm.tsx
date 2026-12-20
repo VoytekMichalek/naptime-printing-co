@@ -7,7 +7,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { OrderNavigation } from "./OrderNavigation";
 import {
   handover,
   newOrderSchema,
@@ -17,13 +18,7 @@ import {
   type Customer,
   money,
 } from "@naptime/shared";
-import {
-  ChevronLeft,
-  UserRound,
-  Truck,
-  UserRoundPlus,
-  Check,
-} from "lucide-react";
+import { UserRound, Truck, UserRoundPlus, Check } from "lucide-react";
 import { api, send, useAction } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Calendar } from "../../components/ui/Calendar";
@@ -56,13 +51,8 @@ export function NewOrder() {
     );
   const product = products.data?.find((p) => p.id === id);
   return (
-    <div className="mx-auto max-w-4xl">
-      <Link
-        className="mb-4 inline-flex items-center text-sm text-[#6950ac]"
-        to={params.get("view") === "kanban" ? "/orders?view=kanban" : "/orders"}
-      >
-        <ChevronLeft size={16} /> Orders
-      </Link>
+    <div className="order-page mx-auto max-w-4xl">
+      <OrderNavigation />
       <Heading title="New order" />
       <OrderForm product={product} />
     </div>
@@ -112,9 +102,7 @@ export function OrderForm({
     );
     const view = params.get("view");
     navigate(
-      "/orders/" +
-        saved.id +
-        (view === "kanban" || view === "completed" ? "?view=" + view : ""),
+      "/orders/" + saved.id + (view === "completed" ? "?view=" + view : ""),
     );
   }, done);
   const v = form.watch();

@@ -1,4 +1,58 @@
+import type { Locator } from "@playwright/test";
 import { test, expect, session, choose, testImage } from "./fixtures";
+
+test("product cards and gallery previews centre the whole photo without zooming", async ({
+  page,
+}, info) => {
+  await session(page);
+  const headers = { Origin: "http://localhost:3019" };
+  const products = [
+    { name: "Tall sign", width: 300, height: 600 },
+    { name: "Wide sign", width: 600, height: 300 },
+  ];
+  for (const { name, width, height } of products) {
+    const created = await page.request.post("/api/admin/library", {
+      headers,
+      data: { name },
+    });
+    await expect(created).toBeOK();
+    const { id, version } = await created.json();
+    const uploaded = await page.request.post(
+      `/api/admin/library/${id}/files?version=${version}`,
+      {
+        headers,
+        multipart: {
+          file: {
+            name: "sign.png",
+            mimeType: "image/png",
+            buffer: await testImage(width, height),
+          },
+        },
+      },
+    );
+    await expect(uploaded).toBeOK();
+  }
+  async function checkPreview(photo: Locator, frameRatio: number) {
+    if (info.project.name === "desktop") await photo.hover();
+    await expect(photo).toHaveCSS("object-fit", "contain");
+    await expect(photo).toHaveCSS("object-position", "50% 50%");
+    await expect(photo).toHaveCSS("scale", "none");
+    const ratio = await photo.evaluate((image) => {
+      const { width, height } = image.getBoundingClientRect();
+      return width / height;
+    });
+    expect(ratio).toBeCloseTo(frameRatio, 2);
+  }
+  await page.goto("/admin/products");
+  for (const { name, width, height } of products) {
+    const cover = page.getByRole("link", { name }).locator("img");
+    await expect(cover).toHaveJSProperty("naturalWidth", width);
+    await expect(cover).toHaveJSProperty("naturalHeight", height);
+    await checkPreview(cover, 5 / 4);
+  }
+  await page.getByRole("link", { name: /Tall sign/ }).click();
+  await checkPreview(page.getByRole("img", { name: "sign.png" }), 1);
+});
 
 test("product history groups past work without losing approval, with a compact phone layout", async ({
   page,

@@ -46,7 +46,7 @@ test("Kanban keeps dragged priorities across reload, supports keyboard moves and
   await page.goto("/admin/orders");
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
-  await button("Kanban").click();
+
   const board = page.getByRole("region", { name: "Order board" });
   const lane = (name: string) =>
     board.getByRole("region", { name, exact: true });
@@ -54,12 +54,18 @@ test("Kanban keeps dragged priorities across reload, supports keyboard moves and
   await expect(enquiries).toHaveCount(2);
   await expect(lane("Design").getByRole("listitem")).toHaveCount(3);
   await expect(enquiries.first()).toContainText("Alex Green");
+  await expect(enquiries.first()).not.toContainText("NP-00002");
+  await expect(enquiries.first()).toContainText("$12.50 est.");
+  await expect(enquiries.first().locator("time")).toHaveAttribute(
+    "datetime",
+    "2026-12-23",
+  );
   await expect(board.getByRole("region")).toHaveCount(5);
   await expect(lane("Cancelled")).toHaveCount(0);
   await expect(lane("Shipped / Picked Up")).toHaveCount(0);
   await expect(board.getByRole("article")).toHaveCount(6);
   await expect(lane("Awaiting vinyl cutting")).toContainText("Charlie Bell");
-  await expect(lane("Ready for pickup or shipping")).toContainText("Sam Nolan");
+  await expect(lane("Ready")).toContainText("Sam Nolan");
   await expect(board).not.toContainText("Dylan Hill");
   await expect(board).not.toContainText("Kim Grey");
   await expect(button("Next column")).toHaveCount(0);
@@ -118,8 +124,13 @@ test("Kanban keeps dragged priorities across reload, supports keyboard moves and
   }
   await expect(enquiries.first()).toContainText("Jules Smith");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(enquiries.first()).toHaveAccessibleName("NP-00001");
+  await expect(enquiries.first()).toContainText("$12.50 est.");
+  await expect(lane("Design")).toContainText("$75.00 owing");
   await page.reload();
   await expect(enquiries.first()).toContainText("Jules Smith");
+  await expect(enquiries.first()).toContainText("$12.50 est.");
+  await expect(board).not.toContainText("NP-");
   await handle.press("ArrowDown");
   await expect(enquiries.first()).toContainText("Alex Green");
   await handle.click();
@@ -127,11 +138,13 @@ test("Kanban keeps dragged priorities across reload, supports keyboard moves and
   await expect(enquiries.first()).toContainText("Jules Smith");
   await expect(board).toHaveAttribute("aria-busy", "false");
   if (info.project.name === "desktop") {
+    const target = await enquiries.last().boundingBox();
+    if (!target) throw new Error("Missing drop target");
     await enquiries
       .first()
       .getByRole("link")
       .dragTo(enquiries.last(), {
-        targetPosition: { x: 80, y: 100 },
+        targetPosition: { x: 80, y: target.height * 0.75 },
       });
     await expect(enquiries.first()).toContainText("Alex Green");
     await handle.press("ArrowUp");
@@ -155,11 +168,24 @@ test("Kanban keeps dragged priorities across reload, supports keyboard moves and
     .getByRole("link", { name: "Orders", exact: true })
     .click();
   await expect(board).toBeVisible();
-  await button("List").click();
   const table = page.getByRole("table", { name: "Orders" });
-  await expect(table).toBeVisible();
-  await expect(table).toContainText("Kim Grey");
-  await expect(table).not.toContainText("Dylan Hill");
+  if (info.project.name === "desktop") {
+    await button("List").click();
+    await expect(table).toBeVisible();
+    await expect(table).toContainText("Kim Grey");
+    await expect(table).not.toContainText("Dylan Hill");
+    await button("Kanban").click();
+    await expect(board).toBeVisible();
+  } else {
+    await page.goto("/admin/orders?view=list");
+    await expect(board).toBeVisible();
+    await expect(table).toHaveCount(0);
+    await expect(button("List")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Order list/ })).toHaveCount(
+      0,
+    );
+    await expect(board).not.toContainText("Kim Grey");
+  }
   await page.goto("/admin/completed");
   const completed = page.getByRole("table", { name: "Completed orders" });
   await expect(completed).toContainText("Dylan Hill");
@@ -167,7 +193,7 @@ test("Kanban keeps dragged priorities across reload, supports keyboard moves and
   await expect(completed.locator("tbody tr")).toHaveCount(1);
 });
 
-test("dragging down a long column scrolls to orders beyond the visible cards", async ({
+test("dragging down a long column scrolls the page to the last order", async ({
   page,
 }) => {
   await session(page);
@@ -199,18 +225,37 @@ test("dragging down a long column scrolls to orders beyond the visible cards", a
   const column = page.getByRole("region", { name: "Design", exact: true });
   const cards = column.getByRole("article");
   await expect(cards).toHaveCount(7);
-  await column.scrollIntoViewIfNeeded();
+  await cards
+    .first()
+    .evaluate((card) => card.scrollIntoView({ block: "center" }));
   await expect(cards.last()).not.toBeInViewport();
+  expect(
+    await column
+      .locator(".lane-cards")
+      .evaluate((list) => list.scrollHeight <= list.clientHeight),
+  ).toBe(true);
   const handle = cards.first().getByRole("button");
   const start = await handle.boundingBox();
-  const lane = await column.boundingBox();
-  if (!start || !lane) throw new Error("Missing design queue");
+  if (!start) throw new Error("Missing design queue");
   const x = start.x + start.width / 2;
   await page.mouse.move(x, start.y + start.height / 2);
   await page.mouse.down();
-  await page.mouse.move(x, lane.y + lane.height - 10, { steps: 5 });
+  await page.mouse.move(x, page.viewportSize()!.height - 10, { steps: 5 });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollHeight - scrollY - innerHeight,
+      ),
+    )
+    .toBeLessThanOrEqual(1);
+  await expect(cards.last()).toBeInViewport({ ratio: 1 });
+  const end = await cards.last().boundingBox();
+  if (!end) throw new Error("Missing last order");
+  await page.mouse.move(x, end.y + end.height - 10);
   await expect(cards.last()).toHaveAttribute("data-drop", "after");
   await page.mouse.up();
-  await expect(cards.last()).toContainText("NP-00007");
+  await expect(cards.last()).toHaveAccessibleName("NP-00007");
+  await expect(cards.last()).not.toContainText("NP-00007");
+  await expect(cards.last()).toContainText("$5.00 owing");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });

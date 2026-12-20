@@ -182,3 +182,44 @@ done
 CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/completed.spec.ts --output=test-results/completed-page
 CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/orders.spec.ts --grep 'Orders lists|one ready queue|new customer' --output=test-results/completed-regression
 ```
+
+## Kanban page scrolling and product previews · 20 December 2026
+
+The long-column check reproduced the nested scrolling on the previous build. After an interrupted preliminary run, both Kanban journeys passed ten consecutive rounds on the combined build. All 60 checks passed with one worker and zero retries across desktop Chromium, Pixel 7 Chromium and iPhone 13 WebKit. The nine product library and active board checks passed on the same projects using the isolated database and test bucket. The photo checks used 300 × 600 and 600 × 300 uploads and verified centring, frame proportions and desktop hover behaviour.
+
+```sh
+for run in $(seq 1 10); do
+  CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/kanban.spec.ts --output="test-results/scroll-final-$run" || exit 1
+done
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/library.spec.ts e2e/orders.spec.ts --grep "product cards|product history|Kanban keeps active" --output=test-results/scroll-photo-library-final
+```
+
+The shared, API and web builds, web and focused browser test type checks, targeted lint and formatting checks, guardrails and Git diff checks passed. A separate layout check with 15 sample orders found no column overflow at widths from 320 to 1580 CSS pixels. Wheel, touch and upward drag checks moved the page while column scroll offsets stayed at zero.
+
+## Order navigation and home-screen installation · 20 December 2026
+
+The web build, web and focused test type checks, targeted ESLint and Prettier, guardrails and Git diff checks passed. Desktop Chromium, Pixel 7 Chromium and iPhone 13 WebKit ran with one worker, zero retries and the isolated CRM test services. The return links, order jumps and Kanban journey passed ten consecutive rounds (60 checks). All 12 additional checks passed for home-screen installation, notes and photos, and Completed handovers. Separate layout checks covered widths from 320 to 1440 CSS pixels.
+
+```sh
+for run in $(seq 1 10); do
+  CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/order-navigation.spec.ts e2e/kanban.spec.ts --grep "order navigation stays|Kanban keeps dragged" --output="test-results/order-nav-final-$run" || exit 1
+done
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/home-screen.spec.ts e2e/orders.spec.ts e2e/completed.spec.ts --grep 'home-screen app|mobile menu explains|new customer, notes|shipping moves an order' --output=test-results/home-screen-final
+```
+
+Chromium reported no manifest or installability errors in a fresh profile on localhost. The parsed start URL led to Orders in standalone mode. The tests checked unauthenticated and signed-in launches, all four PNG sizes, browser instructions and a simulated install prompt. Installation on physical devices remains unverified.
+
+## v0.3.0 candidate · 20 December 2026
+
+The form test reproduced the sticky Save order footer on the prior build. Earlier exploratory runs included an interrupted regression run and a WebKit launch without the required AVIF library. Final runs used the project’s local Playwright browser cache with the unpacked WebKit library, one worker, zero retries, the isolated PostgreSQL database and the test storage bucket.
+
+On the final web build, both Kanban journeys and the long-order navigation journey passed ten consecutive rounds on desktop Chromium, Pixel 7 Chromium and iPhone 13 WebKit (90 checks). The 45 additional checks passed on the same projects. They covered the desktop list, phone board, visible amounts, Ready fulfilment methods, handover corrections, Brisbane date boundaries, matching balances and print breakdowns, order entry, photos, product previews and home-screen behaviour.
+
+```sh
+for round in $(seq 1 10); do
+  CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/kanban.spec.ts e2e/order-navigation.spec.ts --output="test-results/v030-candidate-$round" || exit 1
+done
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/orders.spec.ts e2e/completed.spec.ts e2e/print-pipeline.spec.ts e2e/order-entry.spec.ts e2e/enquiries.spec.ts e2e/home-screen.spec.ts e2e/library.spec.ts --output=test-results/v030-selected
+```
+
+The frozen install, shared and web builds, web and API type checks, selected browser test type checks, targeted lint and formatting checks, guardrails, release notes and Git diff checks passed. A separate layout check with eleven sample orders at nine widths from 320 to 1580 CSS pixels found no horizontal overflow. The Ready label check confirmed the existing board API value remains valid. GitHub runs the complete CI and image checks.

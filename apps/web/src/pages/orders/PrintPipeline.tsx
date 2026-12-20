@@ -8,10 +8,10 @@ import { estimate, missingEstimates, pipeline } from "../../lib/printTime";
 
 export function PrintPipeline({
   orders,
-  board,
+  filtered,
 }: {
   orders: OrderSummary[];
-  board: boolean;
+  filtered: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const work = pipeline(orders);
@@ -21,7 +21,7 @@ export function PrintPipeline({
   return (
     <>
       <button
-        className="col-span-2 flex min-w-0 items-center gap-3 rounded-2xl border border-[#e5e2ef] bg-white p-3.5 text-left hover:border-[#bcaadb] md:col-span-4 xl:col-span-1"
+        className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-[#e5e2ef] bg-white px-3 py-3.5 text-left hover:border-[#bcaadb] md:px-3.5 lg:col-span-4 xl:col-span-1"
         onClick={() => setOpen(true)}
       >
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#fae7f3] text-[#a24280]">
@@ -42,7 +42,7 @@ export function PrintPipeline({
         </span>
         <ChevronRight
           size={16}
-          className="ml-auto shrink-0 text-[#9887b4] xl:hidden"
+          className="ml-auto hidden shrink-0 text-[#9887b4] lg:block xl:hidden"
         />
       </button>
       {open && (
@@ -50,7 +50,7 @@ export function PrintPipeline({
           title="Print time left"
           open
           onOpenChange={setOpen}
-          description="All confirmed orders, regardless of filters. Each product’s time is multiplied by the quantity still to print."
+          description="Remaining print time for confirmed orders in the selected stages and due dates. Search and payment filters don’t affect this total."
         >
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#f5f1fc] p-3">
             <strong className="text-xl">{estimate(work)}</strong>
@@ -69,7 +69,7 @@ export function PrintPipeline({
             {remaining.map((o) => (
               <li key={o.id}>
                 <Link
-                  to={"/orders/" + o.id + (board ? "?view=kanban" : "")}
+                  to={"/orders/" + o.id}
                   className="flex items-center justify-between gap-3 py-3 hover:text-[#6948a7]"
                 >
                   <span className="grid min-w-0 gap-1 [overflow-wrap:anywhere]">
@@ -92,7 +92,11 @@ export function PrintPipeline({
             ))}
           </ul>
           {!remaining.length && (
-            <p className="my-3 text-sm">All confirmed printing is complete.</p>
+            <p className="my-3 text-sm">
+              {filtered
+                ? "No printing left for this selection."
+                : "All confirmed printing is complete."}
+            </p>
           )}
           <Link
             to="/products"

@@ -16,11 +16,13 @@ export function workStage(order: Job) {
   return needsVinyl ? awaitingVinyl : readyForHandover;
 }
 
+// Keep the board API value stable for clients already open during a release.
+export function stageLabel(stage: string) {
+  return stage === readyForHandover ? "Ready" : stage;
+}
+
 export function statusLabel(order: Job) {
-  const stage = workStage(order);
-  if (stage === readyForHandover && order.fulfilment)
-    return order.fulfilment === "pickup" ? "Ready for pickup" : "Ready to ship";
-  return stage;
+  return stageLabel(workStage(order));
 }
 
 export function boardMoveBlock(
@@ -35,7 +37,7 @@ export function boardMoveBlock(
   const current = workStage(order);
   if (stage === current || stage === "Cancelled") return;
   if (stage === awaitingVinyl && !order.needsVinyl)
-    return "This order doesn't need vinyl. Move it to Ready for pickup or shipping once printed.";
+    return "This order doesn't need vinyl. Move it to Ready once printed.";
   if (
     stage === "Design" &&
     ["Cancelled", "Enquiry", "Approved"].includes(current)
@@ -51,7 +53,7 @@ export function boardMoveBlock(
     if (stage === readyForHandover && order.needsVinyl && !order.vinylCut)
       return "Finish printing and vinyl cutting first. If only printing is done, move to Awaiting vinyl cutting.";
     if (stage === awaitingVinyl && order.vinylCut)
-      return "Vinyl is already cut. Move to Ready for pickup or shipping once printed.";
+      return "Vinyl is already cut. Move to Ready once printed.";
     return;
   }
   if (

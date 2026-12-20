@@ -1,12 +1,16 @@
 # Orders and payments
 
-Use New order for enquiries and confirmed jobs. Choose Enquiry if the customer is still deciding, or Design if work is confirmed. Dates appear as DD/MM/YYYY and times use Brisbane time.
+Use New order for enquiries and confirmed jobs. Choose Enquiry if the customer is still deciding, or Design if work is confirmed. Dates appear as DD/MM/YYYY. Kanban uses shorter due dates such as 23 Dec and includes the year if it differs from the current year. Times use Brisbane time.
 
 Under Source, choose how the customer found you. To add a choice, select Other and enter a name in New source. Saving the order adds the name to the list for everyone in the studio. Leave the name blank to keep Other.
 
 Choose a product or describe a custom item. Check the quantity, Agreed unit price and Requires vinyl cutting for each line. You can change the suggested price or vinyl choice for this order. Leave the price blank if you are still quoting.
 
+When creating or editing an order, scroll to the end of the form below Internal notes. Check the Estimate or Agreed total, then tap Save order.
+
 ## Follow the job
+
+The Orders button stays at the top as you scroll. Tap it to return to Kanban. On a phone, tap Notes near Edit order to jump to the order’s notes. If you opened a past order from Completed, use Completed near the order title to return there.
 
 The tracker at the top of Overview shows a tick on completed steps and highlights the current step in purple. Tap a step to reach its controls. Choose Start design when the customer confirms an enquiry.
 
@@ -26,13 +30,13 @@ Under Printing, choose Mark partially printed beside the item. For one piece, en
 
 Choose Edit progress to update the totals. Mark printed finishes the entire line. Use Undo printing to reset a line before handover. Other items and any completed vinyl cutting keep their ticks. You can add photos once printing has started.
 
-If everything is printed but vinyl still needs cutting, the order shows Awaiting vinyl cutting. Once every item is printed and all required cutting is complete, the order shows Ready for pickup or Ready to ship. Both appear under Ready for pickup or shipping in Orders. The status beside Edit order lets you undo a step for the whole order.
+If everything is printed but vinyl still needs cutting, the order shows Awaiting vinyl cutting. Once every item is printed and all required cutting is complete, the status changes to Ready. The card shows Pickup or Shipping. The status beside Edit order lets you undo a step for the whole order.
 
 ## Handover
 
 Check the balance, choose the date and tap Mark shipped or Mark picked up. The order moves from Orders to Completed even if the customer still owes money. You can still record payments there or in Finances.
 
-To correct a date, delivery details, postage or tracking, open the order in Completed and choose Edit order. If you recorded the handover too soon, tap the status beside Edit order. Choose Return to Ready for pickup or Return to Ready to ship and confirm. This clears the handover date and puts the job back in Orders. The status menu also lets you cancel or reopen an order.
+To correct a date, delivery details, postage or tracking, open the order in Completed and choose Edit order. If you recorded the handover too soon, tap the status beside Edit order. Choose Return to Ready and confirm. This clears the handover date and puts the job back in Orders. The status menu also lets you cancel or reopen an order.
 
 ## Notes and money
 

@@ -21,3 +21,5 @@ The production catalogue migration remains draft-only. The explicit `pnpm catalo
 ## Private CRM
 
 The admin copies of Fredoka and DM Sans include both original licences in apps/web/public/fonts. The moon mark and printer illustration in apps/web/public/branding were drawn for the private CRM. The former profile logo stays with the old site.
+
+The home-screen PNGs in apps/web/public/branding are raster exports of moon.svg on an opaque #43345f background. Sharp rendered the 180, 192 and 512 pixel icons with 9, 10 and 26 pixels of padding respectively. The separate 512 pixel maskable icon uses 52 pixels of padding to keep the moon and stars inside the Android safe area.

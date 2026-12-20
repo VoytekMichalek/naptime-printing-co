@@ -11,7 +11,7 @@ import {
   ErrorState,
   Loading,
 } from "../../components/ui/primitives";
-import { ChevronLeft, MessageSquareText } from "lucide-react";
+import { OrderNavigation } from "./OrderNavigation";
 import { dateLabel, timestamp, activityDetail } from "../../lib/dates";
 import { OrderStage } from "./OrderRow";
 import { OrderForm } from "./OrderForm";
@@ -33,8 +33,6 @@ export function OrderDetail() {
   if (q.error)
     return <ErrorState error={q.error} retry={() => void q.refetch()} />;
   const o = q.data;
-  const fromCompleted =
-    params.get("view") === "completed" && o.stage === handover;
   function jump(id: string) {
     setTab("Overview");
     requestAnimationFrame(() => {
@@ -44,30 +42,8 @@ export function OrderDetail() {
     });
   }
   return (
-    <div className={editing ? "mx-auto max-w-4xl" : ""}>
-      <div className="mb-4 flex items-center justify-between">
-        <Link
-          to={
-            fromCompleted
-              ? "/completed"
-              : params.get("view") === "kanban"
-                ? "/orders?view=kanban"
-                : "/orders"
-          }
-          className="inline-flex items-center text-sm text-[#6950ac]"
-        >
-          <ChevronLeft size={16} /> {fromCompleted ? "Completed" : "Orders"}
-        </Link>
-        {!editing && (
-          <Button
-            variant="ghost"
-            className="px-2 text-[#7151a9] md:hidden"
-            onClick={() => jump("order-notes")}
-          >
-            <MessageSquareText size={16} /> Notes
-          </Button>
-        )}
-      </div>
+    <div className={editing ? "order-page mx-auto max-w-4xl" : "order-page"}>
+      <OrderNavigation />
       <Heading
         title={o.reference + " · " + o.customer.name}
         description={
@@ -77,10 +53,24 @@ export function OrderDetail() {
         }
       >
         <div className="flex flex-wrap items-center gap-3">
+          {o.stage === handover && params.get("view") === "completed" && (
+            <Button asChild variant="outline">
+              <Link to="/completed">Completed</Link>
+            </Button>
+          )}
           {editing ? <OrderStage order={o} /> : <StageMenu order={o} />}
           <Button variant="outline" onClick={() => setEditing(!editing)}>
             {editing ? "Back to order" : "Edit order"}
           </Button>
+          {!editing && (
+            <Button
+              variant="ghost"
+              className="md:hidden"
+              onClick={() => jump("order-notes")}
+            >
+              Notes
+            </Button>
+          )}
         </div>
       </Heading>
       {editing ? (

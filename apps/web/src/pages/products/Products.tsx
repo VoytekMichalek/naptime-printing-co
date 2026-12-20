@@ -121,15 +121,15 @@ export function Products() {
           {products.map((p) => (
             <Link
               key={p.id}
-              className="group overflow-hidden rounded-2xl border border-[#e8e3ef] bg-white hover:border-[#bcabda]"
+              className="overflow-hidden rounded-2xl border border-[#e8e3ef] bg-white hover:border-[#bcabda]"
               to={"/products/" + p.id}
             >
-              <div className="grid aspect-[5/4] place-items-center overflow-hidden bg-[#eee8fa]">
+              <div className="relative grid aspect-[5/4] place-items-center bg-[#eee8fa]">
                 {p.coverId ? (
                   <img
                     alt=""
                     loading="lazy"
-                    className="size-full object-cover transition-transform group-hover:scale-105"
+                    className="absolute inset-0 size-full object-contain object-center"
                     src={"/api/admin/media/" + p.coverId}
                   />
                 ) : (

@@ -8,6 +8,7 @@ import {
   awaitingVinyl,
   readyForHandover,
   workStage,
+  stageLabel,
   type Report,
   type ReportData,
   type ReportOrder,
@@ -30,7 +31,8 @@ function workload(data: ReportData, day: string) {
   const late = open.filter((o) => o.dueDate && o.dueDate < day);
   const enquiries = data.orders.filter((o) => o.stage === "Enquiry");
   const stages = ["Design", "Approved", awaitingVinyl, readyForHandover].map(
-    (label) => [label, open.filter((o) => workStage(o) === label)] as const,
+    (stage) =>
+      [stageLabel(stage), open.filter((o) => workStage(o) === stage)] as const,
   );
   const groups = [
     ["Overdue", late],

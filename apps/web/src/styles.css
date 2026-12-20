@@ -311,9 +311,6 @@ form input[type="checkbox"] {
   margin-bottom: 18px;
 }
 .entry-save {
-  position: sticky;
-  bottom: 12px;
-  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -327,7 +324,6 @@ form input[type="checkbox"] {
 @media (max-width: 600px) {
   .entry-save {
     padding: 10px 12px;
-    bottom: max(8px, env(safe-area-inset-bottom));
   }
   .entry-title h2 {
     font-size: 19px !important;

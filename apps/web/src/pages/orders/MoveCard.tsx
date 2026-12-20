@@ -8,6 +8,7 @@ import {
   workStage,
   readyForHandover,
   statusLabel,
+  stageLabel,
   vinyl,
   type OrderSummary,
 } from "@naptime/shared";
@@ -16,6 +17,7 @@ import { Button } from "../../components/ui/button";
 import { Calendar } from "../../components/ui/Calendar";
 import { ErrorState, Field, Modal } from "../../components/ui/primitives";
 import { Picker } from "../../components/ui/Picker";
+import { stageChoice } from "./orderList";
 import type { Drop } from "./useBoardDrag";
 
 export type Move = {
@@ -83,7 +85,7 @@ export function MoveCard({
           <Field label="Stage">
             <Picker
               value={stage}
-              choices={workStages}
+              choices={workStages.map(stageChoice)}
               onPick={setStage}
               disabled={pending}
             />
@@ -121,7 +123,7 @@ export function MoveCard({
         ) : (
           <>
             <p className="rounded-xl bg-[#f5f1fc] p-3 font-semibold">
-              {statusLabel(o)} → {stage}
+              {statusLabel(o)} → {stageLabel(stage)}
             </p>
             {approval ? (
               <label className="flex min-h-11 items-center gap-2">
@@ -163,10 +165,7 @@ export function MoveCard({
         )}
         {error && <ErrorState error={error} />}
         <div className="flex items-center justify-between gap-2">
-          <Link
-            className="font-semibold text-[#684ba7]"
-            to={"/orders/" + o.id + "?view=kanban"}
-          >
+          <Link className="font-semibold text-[#684ba7]" to={"/orders/" + o.id}>
             Open order →
           </Link>
           <Button variant="ghost" onClick={close} disabled={pending}>

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0 — 20 December 2026
+
+### New features
+
+- Orders now opens in Kanban. On phones, all active work is on the board. On desktop, choose List for a sortable table.
+- See the customer, every item, due date and amount on each card. The Ready column shows whether to arrange pickup or shipping.
+- Choose Next 7 days, In progress or Order list to update Outstanding and Print time left. Open Print time left to see which orders make up the estimate.
+- Add Naptime to your iPhone or Android home screen from the mobile menu. It opens directly to Orders and needs an internet connection.
+- Tap the sticky Orders button to get back to Kanban from anywhere in an order.
+
+### Layout fixes
+
+- Scroll the whole Kanban page to see every order. Drag a card near the top or bottom edge to scroll the page.
+- See the full photo centred in product cards and gallery previews.
+- Check the estimate or agreed total and select Save order at the end of the form. The controls no longer cover fields while you scroll.
+
 ## 0.2.0 — 20 December 2026
 
 - Mark an order picked up or shipped to move it from Orders to Completed. Past pickups and shipments are already there, with the latest handovers first.

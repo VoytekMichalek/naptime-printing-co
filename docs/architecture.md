@@ -2,6 +2,12 @@
 
 Naptime now runs as a private web application. Express serves the compiled React CRM under /admin and redirects / to /admin/orders. In development Vite serves /admin on port 3017 and proxies /api to Express on 4017. One API image contains both services' production code. No public website service is needed. The prior Next.js source, legacy routes and image checks are retained for separate regression coverage. The optional storefront API and publication worker are inert by default. The old combined test harness explicitly enables them with STOREFRONT_ENABLED=true, SITE_INTERNAL_URL and REVALIDATION_SECRET.
 
+## Home-screen app
+
+Vite packages the web app manifest and icons under /admin/ with the CRM. The installed app has a stable /admin/ identity and scope. It opens /admin/orders in a standalone window, independent of the order or invitation URL used during installation. The mobile menu uses the browser’s install prompt when available and otherwise shows Safari and Chrome instructions. A standalone launch hides the installation action.
+
+The app requires a connection and uses the existing passkey and session checks. Installation adds no service worker, offline data store or request interception. The private API and media retain their existing access controls and cache headers.
+
 ## Access and storage
 
 Better Auth owns passkeys and sessions. The access module enforces one-time registration grants and role checks. Every order, contact, preview, download and file change requires an active account. Invitations go through the administrator, with no outbound email. Authenticated responses use no-store. Production enforces HTTPS.
@@ -10,15 +16,21 @@ PostgreSQL stores structured data through Prisma. The API validates the shared Z
 
 ## Orders
 
+The order detail, edit and creation screens share one sticky Orders link below the mobile header. It opens Kanban. The mobile Notes shortcut and the return to Completed stay with the order heading. Reversing a handover removes the Completed shortcut. Progress steps, notes and form controls have scroll margins to clear the navigation. The total and Save order button scroll with the form below Internal notes.
+
 The list returns compact summaries, with the handover date, balances calculated in AUD cents, activity counts and a preview identifier. It omits private note text, storage keys, addresses and payment history. The web client shows every item description and quantity in position order. It searches, sorts and filters before pagination. Stage sorting uses the shared production sequence, grouping cut-first approvals between other approvals and printed orders. Days are evaluated in Brisbane time. Next 7 days includes today and the following six dates. Outstanding adds positive balances within the current list except enquiries and cancelled orders.
 
 Orders (/admin/orders) and Completed (/admin/completed) share the authenticated order summaries. The client separates them by the normalised Shipped / Picked Up stage before calculating totals, filtering or paging. Completed shows pickups and shipments by fulfilmentDate, newest first with undated records last. Cancelling an order leaves it in the Orders list. Reversing a handover restores the order to its ready queue. Both pages open the original order record. Customer history, Finances and Reports still cover both lists.
 
-Kanban filters the Orders list to active work before searching, counting matches or calculating the board balance. Its five stages share one desktop row and wrap on smaller screens. The board has no horizontal navigation or pagination. The move menu retains handover and cancellation. Both actions remove the card from Kanban. Selecting Order list clears the filters and opens List.
+Orders defaults to Kanban. At the 64rem desktop breakpoint, ?view=list opens the sortable table. Narrower layouts always render the board even after a resize or a direct List link. Only desktop offers the view switch and Order list shortcut. Completed remains separate on every device.
+
+Kanban filters the Orders list to active work. Its five stages share one desktop row and wrap on smaller screens. Each row grows to fit its longest column. The page handles all board scrolling, including when a card is dragged near the top or bottom of the viewport. The board has no horizontal navigation or pagination. The move menu retains handover and cancellation. Both actions remove the card from Kanban.
+
+Kanban cards show the customer, all quantities and descriptions, compact Brisbane dates, production progress and the amount. An enquiry shows its estimate. Confirmed jobs show the balance owing, total paid or credit. Order references remain searchable and identify the accessible move controls.
 
 Migration 202612180005 adds a nullable Order.boardPosition for shared priority within each stage. Unranked cards follow ranked cards, newest first. Ordinary stage changes clear the position. List sorting is independent.
 
-The shared workStage function derives the work queue from the stored milestone and the vinyl requirements of the whole order. Printed jobs still requiring a cut appear in Awaiting vinyl cutting. The Ready for pickup or shipping queue combines Printed orders without vinyl and orders at the Vinyl cut milestone. Both use the same priority sequence. Individual labels use the fulfilment method to show Ready for pickup or Ready to ship. The stage filter, sort order, board and production report use the same groups. Production steps and historical events keep their original meaning.
+The shared workStage function derives the work queue from the stored milestone and the vinyl requirements of the whole order. Printed jobs still requiring a cut appear in Awaiting vinyl cutting. Ready combines Printed orders without vinyl and orders at the Vinyl cut milestone. Both use the same priority sequence. stageLabel maps the existing board API value to Ready throughout the interface. Cards show the fulfilment method separately. Production steps and historical events keep their original meaning.
 
 PUT /api/admin/orders/:id/board takes a version, destination stage and optional neighbouring card with before/after placement. A PostgreSQL advisory transaction lock serialises moves. The API locks the moved order, checks its version and resolves the drop against the full destination column, preserving the relative order of filtered cards. It updates positions without changing neighbouring order versions or edit dates. Cross-column moves use the same approval, printing and handover rules as the order detail. Stage changes, positions and history commit together.
 
@@ -36,11 +48,13 @@ Migration 202612180004 records printing per OrderItem and backfills every line o
 
 Migration 202612180006 adds partialQuantity and partialPercent to OrderItem. The print endpoint accepts either the original printed flag or a cumulative printedQuantity with an optional percentage of the next piece. A value of 100 advances the finished count by one. A completed line retains printed=true and both partial fields at zero. A database constraint keeps partial progress below the ordered quantity. The API returns the actual finished count in both cases. Product made counts include whole finished pieces and exclude cancelled orders.
 
-Product.printMinutes stores the optional estimate for one piece. Order summaries, details and reports use the same printWork calculation. It multiplies each linked product’s current estimate by the remaining quantity, discounting partial pieces, in Design and Approved. Missing estimates and unlinked items count as unknown units. Explicit zero is a known time. The client totals hundredths of a minute before rounding up to display minutes. The Orders total and breakdown use the full queue regardless of list filters and the production report uses all dates.
+Product.printMinutes stores the optional estimate for one piece. Order summaries, details and reports use the same printWork calculation. It multiplies each linked product’s current estimate by the remaining quantity, discounting partial pieces, in Design and Approved. Missing estimates and unlinked items count as unknown units. Explicit zero is a known time. The client totals hundredths of a minute before rounding up to display minutes. The Orders balance, print time and print breakdown share the active view, stage and due date selection. Text search and payment filters apply afterwards. The production report uses all dates.
 
 ## Customers and products
 
 The customer profile includes its own orders and the latest 25 order events. The private library groups items via optional productId links. Filing an item alone leaves design approval intact. Product renames and removals check the product version. Removing a product sets removedFromLibraryAt to preserve linked orders, gallery files and historic report totals. Removed products are excluded from the library, new order links and product uploads. A product page aggregates matching quantities, approved drafts, finished photos and earlier images added directly to the product. Order-wide photos in mixed orders are labelled as shared. Item-specific photos appear only in their own product. Private library photos have a separate category excluded from the optional legacy storefront. No storage keys are sent to the client.
+
+The Products grid and product gallery centre the full WebP preview within 5:4 and square frames respectively. The client preserves the photo’s aspect ratio and keeps its size fixed on hover.
 
 Product.defaultPriceCents and Product.requiresVinyl are editable studio defaults, independent of the optional storefront’s price fields. Migration 202612180004 enables vinyl for the original first-last-day-board product. A new item copies the selected product’s suggestions, including when starting an order from Products. Explicit order values, including zero and false, take priority. Existing lines keep their own values when linked or when a product changes.
 

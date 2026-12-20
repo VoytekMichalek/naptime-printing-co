@@ -23,12 +23,6 @@
   color: #6746a9;
   background: #eee7fd;
 }
-@container (width < 530px) {
-  .order-views {
-    order: 1;
-    width: 100%;
-  }
-}
 @container (580px <= width < 885px) {
   .orders .order-filters[data-board="true"] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -62,7 +56,6 @@
   border-radius: 16px;
   border: 1px solid #ece9f4;
   min-height: 265px;
-  max-height: max(385px, 65dvh);
 }
 .board-lane:only-child {
   max-width: 450px;
@@ -91,9 +84,6 @@
 }
 .lane-cards {
   padding: 6px 8px 12px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #c9b9e7 transparent;
   flex: 1 1 auto;
 }
 .empty-lane {
@@ -123,12 +113,59 @@
 .board-details {
   display: block;
   border-radius: inherit;
-  padding: 12px;
+  padding: 14px 12px 12px;
   overflow-wrap: anywhere;
 }
 .board-details > strong {
-  margin-top: 5px;
-  padding-right: 18px;
+  display: block;
+  padding-right: 28px;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.board-items {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 7px;
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #514a60;
+}
+.board-items li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.board-items li > span:first-child {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #756a88;
+  text-align: right;
+}
+.board-progress,
+.board-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #6b617c;
+}
+.board-meta time {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.board-meta time[data-overdue="true"] {
+  font-weight: 600;
+  color: #b52b41;
+}
+.board-progress {
+  justify-content: flex-start;
+  column-gap: 12px;
 }
 @container (width < 1100px) {
   .kanban {
@@ -148,7 +185,7 @@
   }
   .board-details > strong {
     font-size: 15px;
-    padding-right: 0;
+    padding-right: 32px;
   }
 }
 @container (740px <= width < 920px) {
@@ -178,6 +215,9 @@
   }
   .board-details {
     padding: 12px;
+  }
+  .board-details > strong {
+    font-size: 16px;
   }
 }
 .board-card .board-grip {

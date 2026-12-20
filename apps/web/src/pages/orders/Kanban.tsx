@@ -2,11 +2,17 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { CalendarDays, Columns3, GripVertical, List } from "lucide-react";
+import {
+  CalendarDays,
+  Columns3,
+  GripVertical,
+  List,
+  Printer,
+} from "lucide-react";
 import {
   money,
   workStage,
-  statusLabel,
+  stageLabel,
   readyForHandover,
   type OrderSummary,
 } from "@naptime/shared";
@@ -24,15 +30,15 @@ export function ViewSwitch({ board }: { board: boolean }) {
   const [params, setParams] = useSearchParams();
   return (
     <div role="group" aria-label="Order view" className="order-views">
-      {["List", "Kanban"].map((label, i) => {
-        const Icon = i ? Columns3 : List;
+      {["Kanban", "List"].map((label, i) => {
+        const Icon = i ? List : Columns3;
         return (
           <button
             key={label}
-            aria-pressed={board === Boolean(i)}
+            aria-pressed={board === (i === 0)}
             onClick={() => {
               const next = new URLSearchParams(params);
-              if (i) next.set("view", "kanban");
+              if (i) next.set("view", "list");
               else next.delete("view");
               setParams(next, { replace: true });
             }}
@@ -46,63 +52,82 @@ export function ViewSwitch({ board }: { board: boolean }) {
   );
 }
 
-function CardDetails({ order: o, day }: { order: OrderSummary; day: string }) {
+const shortDate = new Intl.DateTimeFormat("en-AU", {
+  day: "numeric",
+  month: "short",
+  timeZone: "Australia/Brisbane",
+});
+
+function DueDate({ order, day }: { order: OrderSummary; day: string }) {
+  const date = order.dueDate;
+  if (!date) return <span>No due date</span>;
+  const late = overdue(order, day);
+  const year = date.slice(0, 4);
+  const label =
+    date === day
+      ? "Today"
+      : shortDate.format(new Date(date)) +
+        (year === day.slice(0, 4) ? "" : " " + year);
   return (
-    <Link
-      to={"/orders/" + o.id + "?view=kanban"}
-      draggable={false}
-      className="board-details"
-    >
-      <span className="text-xs font-bold text-[#704eaa]">{o.reference}</span>
-      <strong className="block text-base">{o.customer.name}</strong>
-      {workStage(o) === readyForHandover && (
-        <span className="text-xs font-semibold text-[#126466]">
-          {statusLabel(o)}
-        </span>
-      )}
-      <ul className="my-2 space-y-1 text-[13px]">
+    <time dateTime={date} title={dateLabel(date)} data-overdue={late}>
+      <CalendarDays size={14} />
+      <span className="sr-only">{late ? "Overdue" : "Due"} </span>
+      {label}
+    </time>
+  );
+}
+
+function amount(o: OrderSummary) {
+  if (o.stage === "Enquiry") return money(o.totalCents) + " est.";
+  if (o.balanceCents > 0) return money(o.balanceCents) + " owing";
+  if (o.balanceCents < 0) return money(-o.balanceCents) + " credit";
+  return money(o.totalCents) + " paid";
+}
+
+function CardDetails({ order: o, day }: { order: OrderSummary; day: string }) {
+  const progress = [];
+  if (o.stage === "Approved") {
+    if (o.vinylCut) progress.push("Vinyl cut");
+    if (o.partialPrints) progress.push("Partially printed");
+    else if (o.printedCount) {
+      const units = o.items.reduce((sum, item) => sum + item.quantity, 0);
+      progress.push(o.printedCount + "/" + units + " printed");
+    }
+  }
+  return (
+    <Link to={"/orders/" + o.id} draggable={false} className="board-details">
+      <strong>{o.customer.name}</strong>
+      <ul className="board-items">
         {o.items.map((item, i) => (
           <li key={i}>
-            {item.quantity} × {item.description}
+            <span>{item.quantity}×</span> <span>{item.description}</span>
           </li>
         ))}
       </ul>
-      {o.stage === "Approved" &&
-        (o.vinylCut || o.printedCount > 0 || o.partialPrints > 0) && (
-          <p className="mb-2 text-xs font-semibold text-[#337361]">
-            {o.vinylCut && "Vinyl cut · "}
-            {o.partialPrints
-              ? "Partially printed"
-              : o.printedCount +
-                "/" +
-                o.items.reduce((count, item) => count + item.quantity, 0) +
-                " printed"}
-          </p>
-        )}
-      {o.printWork.minutes > 0 && (
-        <p className="mb-2 text-xs font-semibold text-[#884577]">
-          {duration(o.printWork.minutes)} printing left
-          {o.printWork.unknownUnits ? " + unknown" : ""}
+      {workStage(o) === readyForHandover && (
+        <p className="mt-2 text-xs font-semibold text-[#126466]">
+          {o.fulfilment === "pickup" ? "Pickup" : "Shipping"}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#eeebf3] pt-2 text-xs">
-        <span
-          className={
-            "inline-flex items-center gap-1 " +
-            (overdue(o, day)
-              ? "font-semibold text-[#b64656]"
-              : "text-[#70667e]")
-          }
-        >
-          <CalendarDays size={14} />{" "}
-          {o.dueDate ? dateLabel(o.dueDate) : "No due date"}
-        </span>
-        <span className="font-semibold">
-          {o.stage === "Enquiry"
-            ? money(o.totalCents) + " est."
-            : o.balanceCents > 0
-              ? money(o.balanceCents) + " owing"
-              : o.paymentStatus}
+      {(progress.length > 0 || o.printWork.minutes > 0) && (
+        <div className="board-progress">
+          {progress.length > 0 && <span>{progress.join(" · ")}</span>}
+          {o.printWork.minutes > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <Printer size={14} className="shrink-0" />
+              <span>
+                {duration(o.printWork.minutes)}{" "}
+                <span className="sr-only">printing </span>left
+                {o.printWork.unknownUnits ? " + unknown" : ""}
+              </span>
+            </span>
+          )}
+        </div>
+      )}
+      <div className="board-meta">
+        <DueDate order={o} day={day} />
+        <span className="font-semibold text-[#41394f] tabular-nums">
+          {amount(o)}
         </span>
       </div>
     </Link>
@@ -113,10 +138,12 @@ export function Kanban({
   rows,
   day,
   filter,
+  filtered,
 }: {
   rows: OrderSummary[];
   day: string;
   filter: string;
+  filtered: boolean;
 }) {
   const [dialog, setDialog] = useState<Move>();
   const [message, setMessage] = useState("");
@@ -142,7 +169,7 @@ export function Kanban({
         order.reference +
           (workStage(order) === destination.stage
             ? " priority saved"
-            : " moved to " + destination.stage),
+            : " moved to " + stageLabel(destination.stage)),
       );
     },
     onSettled: () =>
@@ -188,7 +215,9 @@ export function Kanban({
           : message ||
             (rows.length
               ? "Drag cards to set priority. Tap the grip for more options."
-              : "No active orders to show. Find pickups and shipments in Completed.")}
+              : filtered
+                ? "No matching orders"
+                : "No active orders. Find pickups and shipments in Completed.")}
       </p>
       {!dialog && move.error && <ErrorState error={move.error} />}
       <div
@@ -203,12 +232,12 @@ export function Kanban({
             <section
               key={stage}
               data-lane={stage}
-              aria-label={stage}
+              aria-label={stageLabel(stage)}
               className="board-lane"
               data-over={drag.over?.stage === stage}
             >
               <h2>
-                <Stage stage={stage} />
+                <Stage stage={stage} label={stageLabel(stage)} />
                 <span>{cards.length}</span>
               </h2>
               <div className="lane-cards">
@@ -260,8 +289,7 @@ export function Kanban({
       {drag.dragging &&
         createPortal(
           <div ref={drag.ghost} className="drag-ghost" aria-hidden>
-            <strong>{drag.dragging.reference}</strong> ·{" "}
-            {drag.dragging.customer.name}
+            <strong>{drag.dragging.customer.name}</strong>
           </div>,
           document.body,
         )}

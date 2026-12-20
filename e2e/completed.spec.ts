@@ -31,13 +31,17 @@ test("shipping moves an order out of Orders and correcting the handover brings i
   const main = page.getByRole("main");
   const link = (name: string) => main.getByRole("link", { name, exact: true });
   await page.goto("/admin/orders");
-  await expect(main.getByText("Ready to ship")).toBeVisible();
-  await link("NP-00001").click();
+  await expect(
+    main
+      .getByRole("region", { name: "Ready", exact: true })
+      .getByText("Shipping"),
+  ).toBeVisible();
+  await main.getByRole("link", { name: /Casey Green/ }).click();
   await page.getByRole("button", { name: "Mark shipped" }).click();
   await expect(main.getByText(/^Shipped \d{2}\/\d{2}\/\d{4}$/)).toBeVisible();
   await link("Orders").click();
   await expect(main.getByText("All orders completed")).toBeVisible();
-  await expect(link("NP-00001")).toHaveCount(0);
+  await expect(main.getByRole("link", { name: /Casey Green/ })).toHaveCount(0);
   await link("View completed orders").click();
   const completed = page.getByRole("table", { name: "Completed orders" });
   await expect(completed).toContainText("School sign");
@@ -60,13 +64,18 @@ test("shipping moves an order out of Orders and correcting the handover brings i
   await page
     .getByRole("button", { name: /Change status, currently Shipped/ })
     .click();
-  await choose(page, "Change order status", "Return to Ready to ship");
+  await choose(page, "Change order status", "Return to Ready");
   await page.getByRole("button", { name: "Confirm change" }).click();
   await expect(
     page.getByRole("button", { name: "Mark shipped" }),
   ).toBeVisible();
   await link("Orders").click();
-  await expect(main.getByText("Ready to ship")).toBeVisible();
+  await expect(
+    main
+      .getByRole("region", { name: "Ready", exact: true })
+      .getByText("Shipping"),
+  ).toBeVisible();
+  await expect(main.getByText("$12.50 paid")).toBeVisible();
   await page.goto("/admin/completed");
   await expect(main.getByText("No completed orders yet")).toBeVisible();
   const menu = page.getByRole("button", { name: "Toggle menu" });

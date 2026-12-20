@@ -74,9 +74,9 @@ export async function session(page: Page) {
   ]);
   return id;
 }
-export async function testImage() {
+export async function testImage(width = 600, height = 450) {
   return require("sharp")({
-    create: { width: 600, height: 450, channels: 3, background: "#d6b3ca" },
+    create: { width, height, channels: 3, background: "#d6b3ca" },
   })
     .png()
     .toBuffer();

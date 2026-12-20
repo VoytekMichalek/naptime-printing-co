@@ -147,9 +147,7 @@ export function StageMenu({ order: o }: { order: Order }) {
                       [
                         back,
                         o.stage === handover
-                          ? o.fulfilment === "pickup"
-                            ? "Return to Ready for pickup"
-                            : "Return to Ready to ship"
+                          ? "Return to Ready"
                           : o.stage === vinyl
                             ? "Undo vinyl cutting, keep printed"
                             : (o.stage === "Cancelled"

@@ -20,36 +20,15 @@ type Pointer = Point & {
   start: Point;
 };
 
-function target(pointer: Pointer, scroll = false): Drop | undefined {
+function target(pointer: Pointer): Drop | undefined {
   const { x, y, order } = pointer;
   const lane = document
     .elementFromPoint(x, y)
     ?.closest<HTMLElement>("[data-lane]");
   if (!lane) return;
-  const speed = (p: number, start: number, end: number) =>
-    p < start + 34 ? -8 : p > end - 34 ? 8 : 0;
-  const list = lane.querySelector<HTMLElement>(".lane-cards")!;
-  if (scroll) {
-    const box = list.getBoundingClientRect();
-    const top =
-      document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
-    const delta = speed(
-      y,
-      Math.max(top, box.top),
-      Math.min(innerHeight, box.bottom),
-    );
-    if (
-      (delta < 0 && box.top < top) ||
-      (delta > 0 && box.bottom > innerHeight)
-    ) {
-      window.scrollBy(0, delta);
-    } else {
-      list.scrollTop += delta;
-    }
-  }
   const stage = lane.dataset.lane!;
   let last: string | undefined;
-  for (const card of list.querySelectorAll<HTMLElement>("[data-card]")) {
+  for (const card of lane.querySelectorAll<HTMLElement>("[data-card]")) {
     const id = card.dataset.card!;
     if (id === order.id) continue;
     const rect = card.getBoundingClientRect();
@@ -83,7 +62,11 @@ export function useBoardDrag(
       if (!p?.active) return;
       if (ghost.current)
         ghost.current.style.transform = `translate3d(${p.x + 12}px, ${p.y + 8}px, 0) rotate(2deg)`;
-      const next = target(p, true);
+      const top =
+        document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+      if (p.y < top + 34) window.scrollBy(0, -8);
+      else if (p.y > window.innerHeight - 34) window.scrollBy(0, 8);
+      const next = target(p);
       setOver((old) =>
         old?.stage === next?.stage &&
         old?.anchorId === next?.anchorId &&

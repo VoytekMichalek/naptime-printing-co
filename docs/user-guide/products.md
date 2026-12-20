@@ -22,7 +22,7 @@ To file older work, open Edit order, choose the matching product and save. Chang
 
 Use Add photos on the product page to include earlier work without making an order. Photos from orders appear automatically when you save an approved design or add post-print photos. On a mixed order, select the item under each approved photo. For finished photos, choose Photos for before selecting the images. Whole-order photos appear under every linked product and are labelled on mixed orders.
 
-Filter the gallery by photo type. Tap a photo to see a larger view, download the original or return to the linked order. The library is private to your studio.
+Product cards and gallery thumbnails show the whole photo, centred in the frame. Filter the gallery by photo type. Tap a photo to see a larger view, download the original or return to the linked order. The library is private to your studio.
 
 ## Edit or delete a product
 

@@ -126,16 +126,14 @@ function Gallery({ product: p }: { product: ProductHistory }) {
                 download.reset();
                 setActive(a);
               }}
-              className="group text-left"
+              className="text-left"
             >
-              <div className="aspect-square overflow-hidden rounded-xl bg-[#f3eef8]">
-                <img
-                  className="size-full object-cover transition-transform group-hover:scale-105"
-                  loading="lazy"
-                  alt={a.originalName}
-                  src={"/api/admin/media/" + a.id}
-                />
-              </div>
+              <img
+                className="aspect-square w-full rounded-xl bg-[#f3eef8] object-contain object-center"
+                loading="lazy"
+                alt={a.originalName}
+                src={"/api/admin/media/" + a.id}
+              />
               <span className="mt-2 block text-xs font-semibold text-[#654f88]">
                 {a.kind === "Product" ? "Product photo" : a.kind}{" "}
                 {a.shared ? " · Whole order" : ""}

@@ -45,3 +45,15 @@ The read-only helper retrieved main at 2026-12-18T05:25:44.879Z. Revision b26c3b
 ## Completed orders and v0.2.0 release
 
 The read-only helper retrieved main at 2026-12-19T20:14:06.193Z. Revision b26c3b14c98aa17a2b929d1f211e8d11cbb0440b matches the adopted baseline and remains fixed for this change.
+
+## Kanban page scrolling and product previews
+
+The read-only helper retrieved main at 2026-12-20T02:18:16.802Z. Revision b26c3b14c98aa17a2b929d1f211e8d11cbb0440b matches the adopted baseline and remains fixed for this change.
+
+## Order navigation and home-screen installation
+
+The read-only helper retrieved main at 2026-12-20T02:45:33.399Z. Revision b26c3b14c98aa17a2b929d1f211e8d11cbb0440b matches the adopted baseline and remains fixed for this change.
+
+## Order form and v0.3.0 release
+
+The read-only helper retrieved main at 2026-12-20T03:05:35.029Z. Revision b26c3b14c98aa17a2b929d1f211e8d11cbb0440b matches the adopted baseline and remains fixed for this release.

@@ -197,11 +197,7 @@ export function OrderOverview({ order: o }: { order: Order }) {
       </Panel>
       <aside className="grid min-w-0 gap-4 xl:gap-5">
         <OverviewPayments order={o} />
-        <div
-          id="order-notes"
-          tabIndex={-1}
-          className="min-w-0 scroll-mt-20 outline-none"
-        >
+        <div id="order-notes" tabIndex={-1} className="min-w-0 outline-none">
           <OrderNotes order={o} />
         </div>
         <Panel>

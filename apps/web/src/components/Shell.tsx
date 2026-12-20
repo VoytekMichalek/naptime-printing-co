@@ -24,6 +24,7 @@ import { Attribution } from "./ui/primitives";
 import { authClient } from "../lib/auth";
 import { queryClient } from "../lib/api";
 import { Brand } from "./Brand";
+import { InstallApp } from "./InstallApp";
 
 function AccountMenu({ user, close }: { user: Person; close: () => void }) {
   const initials = user.name
@@ -160,6 +161,7 @@ export function Shell({ user }: { user: Person }) {
           {user.role === "admin" && nav("users", "Users", UserRoundCog)}
           {nav("system", "System", Settings)}
           {nav("guides", "Documentation", BookOpen)}
+          <InstallApp />
         </nav>
         <div className="mt-auto pt-12">
           <div className="mb-3 border-t border-[#ebe7ef] pt-3">
