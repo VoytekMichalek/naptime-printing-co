@@ -98,7 +98,7 @@ export function Trend({
     ? ["New orders", "Completed"]
     : running
       ? ["Running net"]
-      : ["Money in", "Paid supplies", "Net"];
+      : ["Money in", "Expenses", "Net"];
   const colors = ops
     ? [purple, teal]
     : running
@@ -330,7 +330,7 @@ export function Trend({
           <p className="report-caption">
             {ops
               ? "Try a different date range."
-              : "Record payments or paid supplies in Finances to see trends."}
+              : "Record payments or expenses to see trends."}
           </p>
         </div>
       )}

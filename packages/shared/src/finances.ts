@@ -35,7 +35,10 @@ export const newSupplySchema = fields
 export const editSupplySchema = fields
   .extend({ version: z.number().int().positive() })
   .superRefine(validate);
-export type Supply = z.infer<typeof editSupplySchema> & { id: string };
+export type Supply = z.infer<typeof editSupplySchema> & {
+  id: string;
+  postageOrderId?: string | null;
+};
 export type Receipt = {
   id: string;
   date: string;

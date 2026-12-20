@@ -171,6 +171,7 @@ model Order {
   stage String @default("Design")
   boardPosition Int?
   postageCents Int @default(0)
+  postageExpense SupplyOrder?
   fulfilment String
   address String @default("")
   tracking String @default("")
@@ -261,6 +262,8 @@ model Publication {
 
 model SupplyOrder {
   id String @id @default(uuid())
+  postageOrderId String? @unique
+  postageOrder Order? @relation(fields:[postageOrderId],references:[id],onDelete:Restrict)
   submissionId String @unique
   supplier String
   description String

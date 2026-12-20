@@ -115,6 +115,7 @@ export function Payments({ order: o }: { order: Order }) {
         )}
       </div>
       <form
+        data-swipe-blocked={Boolean(amount || note)}
         className="mt-5 grid gap-4 md:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();

@@ -1,3 +1,4 @@
+import { usePageState } from "../../components/StudioScreen";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -75,7 +76,7 @@ export function AddProduct({
 
 export function Products() {
   const q = useLibrary();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = usePageState("search", "");
   const [adding, setAdding] = useState(false);
   const products = q.data?.filter((p) =>
     p.name.toLowerCase().includes(search.toLowerCase().trim()),

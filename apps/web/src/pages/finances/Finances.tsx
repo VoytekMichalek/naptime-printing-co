@@ -91,12 +91,7 @@ function Balance({
   );
 }
 
-type Mode =
-  | "Activity"
-  | "Money in"
-  | "Supply orders"
-  | "Unpaid"
-  | "Paid supplies";
+type Mode = "Activity" | "Money in" | "Supply orders" | "Unpaid" | "Expenses";
 export function Finances() {
   const [params, setParams] = useSearchParams();
   const from = dateSchema.safeParse(params.get("from")).data;
@@ -117,7 +112,10 @@ export function Finances() {
   if (q.error)
     return <ErrorState error={q.error} retry={() => void q.refetch()} />;
   const supply =
-    editing ?? q.data.supplies.find((s) => s.id === params.get("supply"));
+    editing ??
+    q.data.supplies.find(
+      (s) => !s.postageOrderId && s.id === params.get("supply"),
+    );
   const period = dates(range, custom);
   const invalid = period.from > period.to;
   function showSaved(view: Mode, savedDates: string[]) {
@@ -143,7 +141,7 @@ export function Finances() {
     mode === "Unpaid"
       ? pending
       : mode === "Supply orders"
-        ? purchases
+        ? purchases.filter((s) => !s.postageOrderId)
         : mode === "Money in"
           ? []
           : paid;
@@ -229,12 +227,12 @@ export function Finances() {
               active={mode === "Money in"}
             />
             <Balance
-              title="Paid supplies"
+              title="Expenses"
               Icon={ShoppingBag}
               value={spent}
               tone="bg-[#ffe9de] text-[#a54c26]"
-              select={() => setMode("Paid supplies")}
-              active={mode === "Paid supplies"}
+              select={() => setMode("Expenses")}
+              active={mode === "Expenses"}
             />
             <Balance
               title="Cash profit"
@@ -255,7 +253,7 @@ export function Finances() {
           </div>
           <p className="my-4 text-sm leading-relaxed text-[#6a6278]">
             Cash profit is money in after refunds and corrections, less paid
-            supplies. Unpaid supplies cover all dates.
+            supplies and postage. Unpaid supplies cover all dates.
           </p>
           <Panel>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -275,7 +273,7 @@ export function Finances() {
                   "Activity",
                   "Money in",
                   "Supply orders",
-                  "Paid supplies",
+                  "Expenses",
                   ["Unpaid", "Unpaid supplies"],
                 ]}
               />
@@ -289,11 +287,14 @@ export function Finances() {
             {!rows.length ? (
               <Empty>
                 {mode === "Activity"
-                  ? "Payments and paid supplies will appear here."
+                  ? "Payments and expenses will appear here."
                   : "No matching entries."}
               </Empty>
             ) : (
-              <ul className="divide-y divide-[#eeebf4]">
+              <ul
+                key={mode}
+                className="finance-entries divide-y divide-[#eeebf4]"
+              >
                 {rows.map(({ receipt: r, supply: s, date }) => {
                   const amount = r ? r.amountCents : -s.totalCents;
                   const incoming = amount >= 0;
@@ -362,10 +363,14 @@ export function Finances() {
                     "flex w-full items-center gap-2 rounded-xl py-4 text-left hover:bg-[#faf7ff] sm:gap-4 sm:px-3";
                   return (
                     <li key={r ? r.id : s.id}>
-                      {r ? (
+                      {r || s.postageOrderId ? (
                         <Link
                           className={style}
-                          to={"/orders/" + r.orderId + "?tab=payments"}
+                          to={
+                            r
+                              ? "/orders/" + r.orderId + "?tab=payments"
+                              : "/orders/" + s.postageOrderId
+                          }
                         >
                           {item}
                         </Link>

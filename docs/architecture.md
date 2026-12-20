@@ -28,7 +28,9 @@ Kanban filters the Orders list to active work. Its five stages share one desktop
 
 Kanban cards show the customer, all quantities and descriptions, compact Brisbane dates, production progress and the amount. An enquiry shows its estimate. Confirmed jobs show the balance owing, total paid or credit. Order references remain searchable and identify the accessible move controls.
 
-Migration 202612180005 adds a nullable Order.boardPosition for shared priority within each stage. Unranked cards follow ranked cards, newest first. Ordinary stage changes clear the position. List sorting is independent.
+Kanban sorts by due date ascending within each stage, then creation timestamp and numeric order reference. Undated orders follow dated orders, oldest first. This display order ignores saved priorities. Moving to another stage still requires confirmation.
+
+Manual priority (?sort=manual) enables within-stage moves with the grip, keyboard or dragging. Migration 202612180005 adds a nullable Order.boardPosition for shared priority within each stage. Unranked cards follow ranked cards, newest first. Ordinary stage changes clear the position. List sorting is independent.
 
 The shared workStage function derives the work queue from the stored milestone and the vinyl requirements of the whole order. Printed jobs still requiring a cut appear in Awaiting vinyl cutting. Ready combines Printed orders without vinyl and orders at the Vinyl cut milestone. Both use the same priority sequence. stageLabel maps the existing board API value to Ready throughout the interface. Cards show the fulfilment method separately. Production steps and historical events keep their original meaning.
 
@@ -60,21 +62,27 @@ Product.defaultPriceCents and Product.requiresVinyl are editable studio defaults
 
 ## Finances
 
-The authenticated /api/admin/finances endpoint reads signed payment entries from the order ledger and supply purchases from SupplyOrder. Finances and the order Overview share a payment form and use the existing order payment endpoint with its submission ID and version checks. The Payments tab retains the ledger, refunds and corrections. The shared cashSummary function sums AUD cents for the selected payment dates, including both endpoints. Cash profit subtracts paid supply totals from net receipts. All outstanding supply orders appear in the unpaid total regardless of period. Cancelled supplies are excluded from both totals.
+The authenticated /api/admin/finances endpoint reads signed payment entries from the order ledger and supply purchases from SupplyOrder. Finances and the order Overview share a payment form and use the existing order payment endpoint with its submission ID and version checks. The Payments tab retains the ledger, refunds and corrections. The shared cashSummary function sums AUD cents for the selected payment dates, including both endpoints. Cash profit subtracts paid supplies and actual postage expenses from net receipts. All outstanding supply orders appear in the unpaid total regardless of period. Cancelled supplies are excluded from both totals.
 
 Migration 202612180002 stores purchases with a positive total and separate order and payment dates. An advisory transaction lock and unique submission ID protect retries. Edits check a version and supply changes create audit events. No supplier orders, messages or transfers leave the app.
 
+Migration 202612200001 adds a nullable unique SupplyOrder.postageOrderId. PUT /api/admin/orders/:id/postage-expense locks and version-checks the order. It saves one paid purchase on the chosen date, updates the order version and records the actor in History in the same transaction. Removal cancels that purchase. A correction or re-entry reuses the row. Only postage orders accept a new expense. Previously paid costs remain editable after a switch to pickup. The supply editor excludes linked purchases. Customer totals continue to use Order.postageCents and the payment ledger independently.
+
 ## Reports
 
-The read-only /api/admin/reports endpoint sits behind the existing active-session and no-store middleware. One PostgreSQL repeatable-read transaction projects order dates, customer display names, stages, source, item values and quantities, signed payments and active supply purchases. It excludes contact details, private notes, personalisation, files and storage keys. Order totals and legacy stages use the same functions as the order book. The API converts creation timestamps to Brisbane dates. No new database tables are needed.
+The read-only /api/admin/reports endpoint sits behind the existing active-session and no-store middleware. One PostgreSQL repeatable-read transaction projects order dates, customer display names, stages, source, item values and quantities, signed payments, active supply purchases and paid postage expenses. It excludes contact details, private notes, personalisation, files and storage keys. Order totals and legacy stages use the same functions as the order book. The API converts creation timestamps to Brisbane dates. No new database tables are needed.
 
 Shared reporting functions use inclusive dates and integer cents. Charts include empty intervals. The prior period has the same number of days, with an option to compare the same dates one year earlier. The totals use the current state of records. Cancelled orders and enquiries are excluded from job counts, while their signed cash movements remain in the ledger. The on-time denominator is completed orders with both a handover and due date. The turnaround average excludes handovers before creation.
 
-The client computes comparisons, live outstanding balances and production queues from one snapshot. Links into Finances carry either the selected range or a purchase ID. CSV generation is local and contains interval dates and numeric aggregates only.
+The client computes comparisons, live outstanding balances and production queues from one snapshot. Links into Finances carry either the selected range or a purchase ID. Postage expenses link directly to their orders. CSV generation is local and contains interval dates and numeric aggregates only.
 
 ## Responsive layout
 
 The private shell centres the workspace at a maximum width of 1260 CSS pixels. The shared page heading groups search or period filters with the primary actions. Container queries rearrange these controls for the available content width, accounting for the sidebar. Reports use the same column boundaries for the chart, breakdown and lower sections. Customer profiles keep contact information and balances above order history and activity, with one reading column on phones. The new and edit order forms share a narrower reading width.
+
+The private shell keys the content area by pathname. Brief CSS transitions accompany page changes, section switches, menus and dialogs when the device allows motion. Back and Forward use a fade without vertical motion, so scroll restoration remains stable. Filters and sort changes keep the same route content mounted. The sidebar, phone header and sticky Orders navigation stay in place during section changes.
+
+StudioScreen remembers scroll offsets and list controls for up to 40 history entries in memory for the current signed-in session. It uses the router location key to restore the correct visit on Back. Searches stay out of URLs and persistent storage. Saving a new order replaces the form in history. On narrow screens a single rightward swipe from the left side of an order, customer or product detail can return to a known in-app history entry. Direct links fall back to the corresponding collection. The gesture leaves browser scrolling and pinch zoom alone. It ignores cancelled gestures, interactive controls, order editing, open dialogs, pending mutations and unsaved note or payment amounts.
 
 ## Production releases
 

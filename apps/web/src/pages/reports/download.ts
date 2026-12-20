@@ -19,7 +19,7 @@ export function download(report: Report, operations: boolean) {
         "Refunds AUD",
         "Corrections AUD",
         "Money in AUD",
-        "Paid supplies AUD",
+        "Expenses AUD",
         "Net cash flow AUD",
         "Running net AUD",
       ];

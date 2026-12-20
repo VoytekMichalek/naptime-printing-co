@@ -34,6 +34,7 @@ export function Cash({ report, data }: { report: Report; data: ReportData }) {
   const owed = sum(balances, (o) => o.balanceCents);
   const pending = sum(unpaid, (s) => s.totalCents);
   const suppliers = new Map<string, ReportSupply[]>();
+  const references = new Map(data.orders.map((o) => [o.id, o.reference]));
   for (const s of c.paid) {
     const key = s.supplier.toLocaleLowerCase("en-AU");
     if (!suppliers.has(key)) suppliers.set(key, []);
@@ -44,7 +45,7 @@ export function Cash({ report, data }: { report: Report; data: ReportData }) {
     ["Refunds", c.refunds],
     ["Corrections", c.corrections],
     ["Money in", c.received],
-    ["Paid supplies", -c.spent],
+    ["Expenses", -c.spent],
     ["Net cash flow", c.net],
   ] as const;
   return (
@@ -67,7 +68,7 @@ export function Cash({ report, data }: { report: Report; data: ReportData }) {
           tone="bg-[#e2f6ed] text-[#218063]"
         />
         <Stat
-          title="Paid supplies"
+          title="Expenses"
           value={c.spent}
           prior={p.spent}
           icon={ShoppingBag}
@@ -97,7 +98,7 @@ export function Cash({ report, data }: { report: Report; data: ReportData }) {
             ))}
           </dl>
           <p className="report-caption">
-            Includes unused supplies. Other expenses are excluded.
+            Expenses include paid supplies and the postage recorded on orders.
           </p>
           <Link to={ledgerLink(c)} className="report-link">
             Open period in Finances <ArrowRight size={16} />
@@ -117,7 +118,7 @@ export function Cash({ report, data }: { report: Report; data: ReportData }) {
                   <dd>{suppliers.size}</dd>
                 </div>
                 <div>
-                  <dt>Orders paid</dt>
+                  <dt>Expenses</dt>
                   <dd>{c.paid.length}</dd>
                 </div>
                 <div>
@@ -142,8 +143,15 @@ export function Cash({ report, data }: { report: Report; data: ReportData }) {
               value: money(metric),
               detail: {
                 title: label,
-                description: "Paid supplies · " + dateSpan(c),
-                rows: rows.map(supplyRow),
+                description: "Expenses · " + dateSpan(c),
+                rows: rows.map((s) => {
+                  const row = supplyRow(s);
+                  const reference =
+                    s.postageOrderId && references.get(s.postageOrderId);
+                  return reference
+                    ? { ...row, title: row.title + " · " + reference }
+                    : row;
+                }),
               },
             };
           })}

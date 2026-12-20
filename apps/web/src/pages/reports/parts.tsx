@@ -155,7 +155,9 @@ export const supplyRow = (s: ReportSupply) => ({
   title: s.supplier,
   note: (s.paidOn ? "Paid " : "Ordered ") + dateLabel(s.paidOn ?? s.orderedOn),
   value: money(s.totalCents),
-  to: "/finances?supply=" + s.id,
+  to: s.postageOrderId
+    ? "/orders/" + s.postageOrderId
+    : "/finances?supply=" + s.id,
 });
 
 export function Ranking({

@@ -17,6 +17,7 @@ import { dateLabel } from "../../lib/dates";
 import { Design } from "./Production";
 import { OrderPhotos } from "./OrderPhotos";
 import { OrderNotes } from "./OrderExtras";
+import { PostageExpense } from "./PostageExpense";
 import { OverviewPayments } from "./PaymentForm";
 
 function Step({
@@ -105,7 +106,7 @@ export function OrderOverview({ order: o }: { order: Order }) {
           ))}
           {o.postageCents > 0 && (
             <p className="mb-3 flex justify-between gap-2 text-sm">
-              Postage <span>{money(o.postageCents)}</span>
+              Postage charged <span>{money(o.postageCents)}</span>
             </p>
           )}
           <p className="mb-1 rounded-xl bg-[#f7f5fc] p-3 text-sm font-semibold">
@@ -192,6 +193,7 @@ export function OrderOverview({ order: o }: { order: Order }) {
             )}
             {o.fulfilment === "postage" && o.tracking && <p>{o.tracking}</p>}
           </div>
+          <PostageExpense order={o} />
           {index === ready && <HandoverStep order={o} />}
         </Step>
       </Panel>

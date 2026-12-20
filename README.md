@@ -2,7 +2,7 @@
 
 A private order book for personalised prints. Open [Orders](http://localhost:3017/admin/orders) to track customers, items, production, pickup and postage, payments, notes and photos. There is no checkout or payment processing.
 
-Orders opens in [Kanban](http://localhost:3017/admin/orders). Drag a card up or down to prioritise jobs within each stage, or tap its grip for move controls. Desktop users can also switch to [List](http://localhost:3017/admin/orders?view=list). See the [studio guide](docs/user-guide/getting-started.md).
+Orders opens in [Kanban](http://localhost:3017/admin/orders). Each stage shows the earliest due orders first. Choose Manual priority to drag cards up or down, or tap a grip to change stage. Desktop users can also switch to [List](http://localhost:3017/admin/orders?view=list). See the [studio guide](docs/user-guide/getting-started.md).
 
 Open [Completed](http://localhost:3017/admin/completed) to find picked up and shipped orders, check handover dates or follow up on unpaid balances.
 

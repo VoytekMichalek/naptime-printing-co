@@ -39,7 +39,7 @@ export function Comparison({
         ["Refunds", c.refunds, p.refunds, money],
         ["Corrections", c.corrections, p.corrections, money],
         ["Money in", c.received, p.received, money],
-        ["Paid supplies", c.spent, p.spent, money],
+        ["Expenses", c.spent, p.spent, money],
         ["Net cash flow", c.net, p.net, money],
       ];
   return (

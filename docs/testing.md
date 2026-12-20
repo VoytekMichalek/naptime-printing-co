@@ -12,6 +12,8 @@ For the private CRM, build the shared, API and web workspaces, then run CRM_ONLY
 
 Run mise exec -- pnpm exec vitest run tests/finances.integration.test.ts tests/reports.integration.test.ts separately to check refunds, corrections, payment dates, concurrent submissions, conflicts and cancellation against the isolated test database.
 
+The postage integration tests use the same isolated database. They check staff access, invalid amounts and dates, pickup restrictions, concurrent edits, the separate customer charge and reconciliation across Finances and Reports. The postage browser test covers entry after shipping, editing, navigating from Finances, removal and history.
+
 ## Coverage ownership
 
 Shared money/schema contracts use Vitest. Real API/PostgreSQL/S3 workflow tests cover transactional conversion, customer reuse, snapshots, conflicts, approvals, payment history and private files. Security tests own direct permission/origin/invitation defenses. Playwright owns passkey WebAuthn, forms, navigation, publication/revalidation and responsive rendering, with desktop Chromium, mobile Chromium and mobile WebKit projects. WebAuthn uses Chromium's virtual authenticator; the same business journeys run on WebKit with real signed test sessions.
@@ -23,6 +25,8 @@ The print-pipeline integration tests check whole and fractional progress, versio
 The board integration tests cover shared priorities, filtered neighbours, concurrent moves, invalid targets and rollback, approval, printing and handover. The Kanban browser journeys verify priority after reload, mouse and touch interaction, keyboard moves, stage confirmation, search and navigation between views. The long-column test checks that every card fits in its column and dragging to the screen edge scrolls the page to the last order. Mobile Chromium exercises touch dragging and iPhone WebKit covers the tap controls. The Orders journey also checks that ready pickup and postage jobs share a priority queue and filter while work still awaiting vinyl stays separate.
 
 The Kanban tests check default navigation, always-visible estimates and balances, compact cards without visible identifiers, and dropping onto a shorter card. Phone tests check that an explicit list URL and the order totals cannot open a table. A fixed Brisbane date checks both ends of Next 7 days, the Outstanding drill-down, the matching print breakdown and resetting via In progress and Order list.
+
+The board dates journey checks due date order, creation time and order number tie breaks, undated jobs, manual priorities and moving a job across stages. The motion checks cover route and tab animations, reduced motion and retaining a search during sorting. The swipe checks cover touch cancellation, vertical scrolling, forms, direct links and returning to a filtered board at the same scroll position. Mobile Chromium uses CDP touch input. WebKit receives synthetic touch events. Physical iOS and Android gestures remain a device check.
 
 The product library browser tests upload portrait and landscape photos to isolated storage. They check the preview dimensions, centring and fit on product cards, the square gallery preview and desktop hover behaviour.
 

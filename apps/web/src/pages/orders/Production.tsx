@@ -62,6 +62,7 @@ export function Design({ order: o }: { order: Order }) {
       )}
       {drafts.length > 0 && (!o.approvedAssetId || editing) && (
         <form
+          data-swipe-blocked={editing || Boolean(asset || note)}
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();

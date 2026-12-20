@@ -12,6 +12,13 @@ export const stageChoice = (stage: string) =>
   [stage, stageLabel(stage)] as const;
 export const listStages = workStages.filter((stage) => stage !== handover);
 export const boardStages = workStages.filter(activeStage);
+export function byDueDate(a: OrderSummary, b: OrderSummary) {
+  return (
+    sortOrders(a, b, "dueDate", true) ||
+    a.createdAt.localeCompare(b.createdAt) ||
+    a.reference.localeCompare(b.reference, "en", { numeric: true })
+  );
+}
 export const openOrder = (o: OrderSummary) => activeStage(o.stage);
 export const overdue = (o: OrderSummary, today: string) =>
   Boolean(openOrder(o) && o.dueDate && o.dueDate < today);

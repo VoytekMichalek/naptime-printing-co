@@ -1,6 +1,7 @@
 import { Kanban, ViewSwitch } from "./Kanban";
 import { Picker } from "../../components/ui/Picker";
-import { useState, useSyncExternalStore } from "react";
+import { usePageState } from "../../components/StudioScreen";
+import { useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -44,21 +45,22 @@ function watchDesktop(onChange: () => void) {
 }
 
 export function Orders({ completed = false }: { completed?: boolean }) {
-  const [expanded, setExpanded] = useState(false);
-  const [search, setSearch] = useState("");
+  const [expanded, setExpanded] = usePageState("expanded", false);
+  const [search, setSearch] = usePageState("search", "");
   const [params, setParams] = useSearchParams();
   const canList = useSyncExternalStore(watchDesktop, () => desktop.matches);
   const board = !completed && (!canList || params.get("view") !== "list");
-  const [stageFilter, setStage] = useState(
+  const [stageFilter, setStage] = usePageState(
+    "stageFilter",
     !completed && params.get("stage") === "Enquiry" ? "Enquiry" : "",
   );
   const stage =
     board && !boardStages.some((s) => s === stageFilter) ? "" : stageFilter;
-  const [payment, setPayment] = useState("");
-  const [due, setDue] = useState("");
-  const [method, setMethod] = useState("");
-  const [page, setPage] = useState(0);
-  const [sort, setSort] = useState<OrderSort>({
+  const [payment, setPayment] = usePageState("payment", "");
+  const [due, setDue] = usePageState("due", "");
+  const [method, setMethod] = usePageState("method", "");
+  const [page, setPage] = usePageState("page", 0);
+  const [sort, setSort] = usePageState<OrderSort>("sort", {
     key: completed ? "fulfilmentDate" : "reference",
     ascending: false,
   });

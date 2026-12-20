@@ -16,9 +16,13 @@ Leave the status as Ordered if you still owe the supplier. Tap Unpaid supplies t
 
 Use the view menu to see Supply orders placed or paid in the selected period. Open one to correct its details. Choose Cancelled for orders that fell through. Cancelled orders contribute nothing to spending or unpaid supplies.
 
+## Check postage expenses
+
+Tap Expenses to see paid supplies and postage together. Tap a Postage entry to open its order. Under Shipping on the Overview, choose Edit postage expense to correct it. Add postage expenses on the order only. If you already logged the same cost as a supply order, keep just one entry to avoid counting it twice.
+
 ## Check cash profit
 
-Money in adds up customer payments after refunds and corrections. Cash profit subtracts the supplies you paid for in the same period, using the payment date. For example, receiving $84 and spending $25.25 on vinyl leaves $58.75. If you pay for the vinyl next month, that cost appears next month.
+Money in adds up customer payments after refunds and corrections. Cash profit subtracts paid supplies and actual postage costs using their payment dates. For example, receiving $84 and spending $25.25 on vinyl leaves $58.75. If you pay for the vinyl next month, that cost appears next month.
 
 This is a cash estimate. It counts the full cost of supplies even when some are still on the shelf. It excludes other costs such as labour, transaction fees and equipment unless you record those purchases here.
 

@@ -164,6 +164,15 @@ export const boardMoveSchema = z.strictObject({
   noDraftRequired: z.boolean().default(false),
   fulfilmentDate: date,
 });
+export const postageExpenseSchema = z.strictObject({
+  version: z.number().int().positive(),
+  expense: z
+    .strictObject({
+      amountCents: cents.positive(),
+      paidOn: dateSchema,
+    })
+    .nullable(),
+});
 export const paymentSchema = z.object({
   submissionId: z.uuid(),
   kind: z.enum(["payment", "refund", "reversal"]),

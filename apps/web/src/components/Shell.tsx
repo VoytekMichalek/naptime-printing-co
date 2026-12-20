@@ -1,5 +1,5 @@
 import { useState, useLayoutEffect } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import {
   ShoppingBag,
@@ -25,6 +25,7 @@ import { authClient } from "../lib/auth";
 import { queryClient } from "../lib/api";
 import { Brand } from "./Brand";
 import { InstallApp } from "./InstallApp";
+import { StudioScreen } from "./StudioScreen";
 
 function AccountMenu({ user, close }: { user: Person; close: () => void }) {
   const initials = user.name
@@ -88,7 +89,6 @@ function AccountMenu({ user, close }: { user: Person; close: () => void }) {
 export function Shell({ user }: { user: Person }) {
   const { pathname } = useLocation();
   useLayoutEffect(() => {
-    window.scrollTo(0, 0);
     setOpen(false);
   }, [pathname]);
   const [open, setOpen] = useState(false);
@@ -170,14 +170,7 @@ export function Shell({ user }: { user: Person }) {
           <Attribution />
         </div>
       </aside>
-      <main
-        inert={open}
-        className="min-w-0 p-4 pt-6 md:p-8 lg:px-7 xl:px-10 xl:py-10 2xl:p-12"
-      >
-        <div className="studio-content">
-          <Outlet />
-        </div>
-      </main>
+      <StudioScreen menuOpen={open} />
     </div>
   );
 }

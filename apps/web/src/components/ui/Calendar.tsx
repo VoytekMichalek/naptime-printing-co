@@ -60,7 +60,7 @@ export function Calendar({ value, onPick, required, ...props }: Props) {
         />
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[80] bg-[#302341]/30 backdrop-blur-[3px]" />
+        <Dialog.Overlay className="studio-overlay fixed inset-0 z-[80] bg-[#302341]/30 backdrop-blur-[3px]" />
         <Dialog.Content
           aria-describedby={undefined}
           className="calendar"

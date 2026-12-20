@@ -3,7 +3,9 @@ import { createPortal } from "react-dom";
 import { useMutation } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import {
+  ArrowDownUp,
   CalendarDays,
+  ChevronDown,
   Columns3,
   GripVertical,
   List,
@@ -20,7 +22,7 @@ import { queryClient, send } from "../../lib/api";
 import { duration } from "../../lib/printTime";
 import { dateLabel } from "../../lib/dates";
 import { ErrorState } from "../../components/ui/primitives";
-import { boardStages, overdue } from "./orderList";
+import { boardStages, byDueDate, overdue } from "./orderList";
 import { Stage } from "./OrderRow";
 import { useBoardDrag, type Drop } from "./useBoardDrag";
 import { MoveCard, type Move } from "./MoveCard";
@@ -147,12 +149,15 @@ export function Kanban({
 }) {
   const [dialog, setDialog] = useState<Move>();
   const [message, setMessage] = useState("");
+  const [params, setParams] = useSearchParams();
+  const manual = params.get("sort") === "manual";
   const stages = boardStages.filter((s) => !filter || s === filter);
-  // Unranked orders keep the API's newest-first order below prioritised cards.
   const ranked = [...rows].sort(
-    (a, b) =>
-      (a.boardPosition ?? Number.MAX_SAFE_INTEGER) -
-      (b.boardPosition ?? Number.MAX_SAFE_INTEGER),
+    manual
+      ? (a, b) =>
+          (a.boardPosition ?? Number.MAX_SAFE_INTEGER) -
+          (b.boardPosition ?? Number.MAX_SAFE_INTEGER)
+      : byDueDate,
   );
   const column = (stage: string) =>
     ranked.filter((o) => workStage(o) === stage);
@@ -183,6 +188,13 @@ export function Kanban({
   }
   function drop(order: OrderSummary, destination: Drop) {
     if (move.isPending) return;
+    if (!manual) {
+      if (destination.stage === workStage(order))
+        return setMessage(
+          "Choose Manual priority to drag cards within a stage.",
+        );
+      return open(order, { stage: destination.stage, placement: "after" });
+    }
     if (destination.stage !== workStage(order)) return open(order, destination);
     const items = column(workStage(order));
     const remaining = items.filter((i) => i.id !== order.id);
@@ -209,16 +221,45 @@ export function Kanban({
   const drag = useBoardDrag(drop);
   return (
     <div className="kanban">
-      <p className="board-tools" role="status">
-        {move.isPending
-          ? "Saving…"
-          : message ||
-            (rows.length
-              ? "Drag cards to set priority. Tap the grip for more options."
-              : filtered
-                ? "No matching orders"
-                : "No active orders. Find pickups and shipments in Completed.")}
-      </p>
+      <div className="board-tools">
+        <label className="relative inline-flex min-h-11 items-center font-semibold text-[#684ba7]">
+          <ArrowDownUp
+            size={16}
+            className="pointer-events-none absolute left-1"
+          />
+          <select
+            aria-label="Sort Kanban"
+            className="min-h-11 cursor-pointer appearance-none rounded-lg bg-transparent pr-6 pl-7 hover:bg-[#f7f5fc]"
+            value={manual ? "manual" : "due"}
+            onChange={(e) => {
+              const next = new URLSearchParams(params);
+              if (e.target.value === "manual") next.set("sort", "manual");
+              else next.delete("sort");
+              setMessage("");
+              setParams(next, { replace: true });
+            }}
+          >
+            <option value="due">Due date</option>
+            <option value="manual">Manual priority</option>
+          </select>
+          <ChevronDown
+            size={15}
+            className="pointer-events-none absolute right-1"
+          />
+        </label>
+        <p role="status">
+          {move.isPending
+            ? "Saving…"
+            : message ||
+              (rows.length
+                ? manual
+                  ? "Drag cards to set priority. Tap the grip for more options."
+                  : "Earliest due first. Tap the grip to change stage."
+                : filtered
+                  ? "No matching orders"
+                  : "No active orders. Find pickups and shipments in Completed.")}
+        </p>
+      </div>
       {!dialog && move.error && <ErrorState error={move.error} />}
       <div
         className="board-track"
@@ -250,7 +291,7 @@ export function Kanban({
                     data-card={order.id}
                     data-dragging={drag.dragging?.id === order.id}
                     data-drop={
-                      drag.over?.anchorId === order.id
+                      manual && drag.over?.anchorId === order.id
                         ? drag.over.placement
                         : undefined
                     }
@@ -259,9 +300,15 @@ export function Kanban({
                     <button
                       className="board-grip"
                       aria-label={"Move " + order.reference}
-                      aria-keyshortcuts="ArrowUp ArrowDown"
+                      aria-keyshortcuts={
+                        manual ? "ArrowUp ArrowDown" : undefined
+                      }
                       aria-disabled={move.isPending}
-                      title="Drag to move, or use the up and down arrow keys"
+                      title={
+                        manual
+                          ? "Drag to move, or use the up and down arrow keys"
+                          : "Change stage"
+                      }
                       onClick={() => {
                         if (!move.isPending)
                           open(order, {
@@ -270,7 +317,10 @@ export function Kanban({
                           });
                       }}
                       onKeyDown={(e) => {
-                        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                        if (
+                          manual &&
+                          (e.key === "ArrowUp" || e.key === "ArrowDown")
+                        ) {
                           e.preventDefault();
                           shift(order, e.key === "ArrowUp" ? -1 : 1);
                         }
@@ -296,7 +346,7 @@ export function Kanban({
       {dialog && (
         <MoveCard
           move={dialog}
-          cards={column(workStage(dialog.order))}
+          cards={manual ? column(workStage(dialog.order)) : undefined}
           close={() => {
             if (!move.isPending) {
               setDialog(undefined);

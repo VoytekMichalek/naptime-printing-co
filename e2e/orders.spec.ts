@@ -267,6 +267,8 @@ test("one ready queue covers pickup and postage while vinyl work stays separate"
     page.getByRole("region", { name, exact: true });
   const cards = lane(ready).getByRole("article");
   await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText("Pickup");
+  await page.getByLabel("Sort Kanban").selectOption("manual");
   await expect(cards.first()).toContainText("Shipping");
   await expect(cards.last()).toContainText("Pickup");
   await expect(lane(waiting)).toContainText("Alex Lee");

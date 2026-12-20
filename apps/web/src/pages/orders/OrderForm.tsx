@@ -103,6 +103,7 @@ export function OrderForm({
     const view = params.get("view");
     navigate(
       "/orders/" + saved.id + (view === "completed" ? "?view=" + view : ""),
+      { replace: true },
     );
   }, done);
   const v = form.watch();

@@ -14,11 +14,11 @@ Tap a column or use the arrows below the chart to inspect an interval. Short ran
 
 ## Check cash flow
 
-Money in includes payments after refunds and corrections. Net cash flow subtracts paid supplies on their payment dates. This matches Cash profit in Finances. It includes the full cost of supplies even if some are unused. Costs outside the studio records are excluded.
+Money in includes payments after refunds and corrections. Net cash flow subtracts paid supplies and actual postage expenses on their payment dates. This matches Cash profit in Finances. It includes the full cost of supplies even if some are unused. Costs outside the studio records are excluded.
 
 By period shows each interval separately. Running net starts at zero on the first day of the selected range and adds each interval’s net cash flow. It measures the change in recorded cash during the range. Your bank account may have a different opening balance or other transactions.
 
-Use View transactions for the selected interval, or for the running total up to that point. Open period in Finances covers the full date range. Tap a supplier to see the purchases behind its total.
+Use View transactions for the selected interval, or for the running total up to that point. Open period in Finances covers the full date range. Tap a supplier to see the purchases behind its total. Tap Postage to see the shipping expenses and open the related orders.
 
 Outstanding today always shows current balances across all dates. Tap either amount to open orders or purchases. Net if settled subtracts unpaid supplies from what customers owe. It assumes full payment without predicting when that will happen.
 

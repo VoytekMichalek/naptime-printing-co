@@ -12,6 +12,9 @@ import { prisma } from "../../lib/db.js";
 import { HttpError } from "../../lib/errors.js";
 export const orderInclude = {
   customer: true,
+  postageExpense: {
+    select: { totalCents: true, paidOn: true, status: true },
+  },
   items: {
     orderBy: { position: "asc" as const },
     include: {
@@ -34,6 +37,13 @@ export function orderView(order: StoredOrder) {
   return {
     ...order,
     stage,
+    postageExpense:
+      order.postageExpense?.status === "Paid"
+        ? {
+            totalCents: order.postageExpense.totalCents,
+            paidOn: order.postageExpense.paidOn,
+          }
+        : null,
     printWork: printWork(stage, order.items),
     items: order.items.map(({ product, partialQuantity, ...item }) => ({
       ...item,

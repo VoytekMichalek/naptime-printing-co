@@ -8,6 +8,7 @@ import { orderReference } from "../orders/order.service.js";
 export const financeRouter = Router();
 const select = {
   id: true,
+  postageOrderId: true,
   supplier: true,
   description: true,
   reference: true,
@@ -34,6 +35,7 @@ financeRouter.get("/", async (_req, res) => {
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     }),
     prisma.supplyOrder.findMany({
+      where: { OR: [{ postageOrderId: null }, { status: "Paid" }] },
       select,
       orderBy: [{ orderedOn: "desc" }, { createdAt: "desc" }],
     }),
@@ -86,7 +88,7 @@ financeRouter.put("/supplies/:id", async (req, res) => {
   const { version, ...data } = editSupplySchema.parse(req.body);
   const result = await prisma.$transaction(async (tx) => {
     const updated = await tx.supplyOrder.updateMany({
-      where: { id, version },
+      where: { id, version, postageOrderId: null },
       data: { ...data, version: { increment: 1 } },
     });
     if (updated.count !== 1)

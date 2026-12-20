@@ -56,7 +56,7 @@ export function MoveCard({
   error,
 }: {
   move: Move;
-  cards: OrderSummary[];
+  cards?: OrderSummary[];
   close: () => void;
   save: (move: Move) => void;
   pending: boolean;
@@ -69,7 +69,7 @@ export function MoveCard({
   const same = stage === workStage(o);
   const blocked = boardMoveBlock(o, stage);
   const approval = o.stage === "Design" && stage === "Approved";
-  const index = cards.findIndex((card) => card.id === o.id);
+  const index = cards?.findIndex((card) => card.id === o.id) ?? -1;
   const openFromGrip = destination.stage === workStage(o);
   return (
     <Modal
@@ -91,7 +91,12 @@ export function MoveCard({
             />
           </Field>
         )}
-        {same ? (
+        {same && !cards ? (
+          <p>
+            Choose a different stage above. To reorder cards within this stage,
+            select Manual priority on the board.
+          </p>
+        ) : same && cards ? (
           <div className="grid grid-cols-2 gap-2">
             {[-1, 1].map((direction) => {
               const anchor = cards[index + direction];

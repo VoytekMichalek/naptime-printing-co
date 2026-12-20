@@ -1,3 +1,4 @@
+import { usePageState } from "../components/StudioScreen";
 import { Link } from "react-router-dom";
 import { ChevronRight, UserRoundPlus, Search } from "lucide-react";
 import { useState } from "react";
@@ -102,7 +103,7 @@ export function Customers() {
     queryFn: () => api<Customer[]>("/admin/customers"),
   });
   const [adding, setAdding] = useState(false);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = usePageState("search", "");
   const rows = q.data?.filter((c) =>
     [c.name, c.email, c.phone, c.socialContact]
       .join(" ")
@@ -123,7 +124,7 @@ export function Customers() {
               aria-label="Search customers"
               type="search"
               className="pl-10!"
-            placeholder="Search customers…"
+              placeholder="Search customers…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />

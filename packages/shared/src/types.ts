@@ -118,6 +118,7 @@ export type Order = {
   items: OrderItem[];
   stage: string;
   postageCents: number;
+  postageExpense: { totalCents: number; paidOn: string } | null;
   fulfilment: "pickup" | "postage";
   address: string;
   tracking: string;

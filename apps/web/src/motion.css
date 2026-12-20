@@ -1,0 +1,100 @@
+@keyframes studio-arrive {
+  from {
+    opacity: 0;
+    translate: 0 var(--arrival-offset, 5px);
+  }
+}
+@keyframes studio-fade {
+  from {
+    opacity: var(--fade-from, 0);
+  }
+}
+@keyframes studio-dialog {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Wait for the screen itself when a route first renders a loading state. */
+  .studio-content:not(:has(> .studio-loading:only-child)) {
+    animation: studio-arrive 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  /* WebKit can anchor the scroll position to a moving card on Back. */
+  .studio-content[data-navigation="POP"] {
+    --arrival-offset: 0px;
+  }
+  .studio-loading {
+    animation: studio-fade 120ms 120ms backwards;
+  }
+  .order-sections + *,
+  .order-page > .order-entry,
+  .orders > :is(.kanban, table),
+  .guide-chapters + section article,
+  .finance-entries,
+  .reports > .report-dates ~ * {
+    --fade-from: 0.5;
+    animation: studio-fade 150ms ease-out;
+  }
+  :is(.order-views, .order-sections, .report-tabs) button {
+    transition:
+      background-color 150ms,
+      color 150ms;
+  }
+
+  .studio-overlay {
+    animation: studio-fade 150ms ease-out;
+  }
+  .studio-modal {
+    animation: studio-dialog 170ms ease-out;
+  }
+  [role="menu"],
+  .calendar {
+    animation: studio-fade 120ms ease-out;
+  }
+  @media (width < 64rem) {
+    .studio-sidebar {
+      animation: studio-arrive 170ms ease-out;
+    }
+  }
+}
+
+.swipe-back {
+  position: fixed;
+  top: 48%;
+  left: 12px;
+  z-index: 25;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 3px 18px #462c7c33;
+  color: #7050b2;
+  opacity: 0;
+}
+.swipe-back[data-swipe] {
+  opacity: 1;
+}
+.swipe-back[data-swipe="ready"] {
+  background: #7050b2;
+  color: white;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .swipe-back {
+    translate: -56px;
+    transition:
+      translate 140ms ease-out,
+      opacity 120ms,
+      background-color 120ms;
+  }
+  .swipe-back[data-swipe] {
+    translate: 0;
+  }
+  .swipe-back[data-swipe="ready"] {
+    translate: 12px;
+  }
+}

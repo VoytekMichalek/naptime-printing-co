@@ -52,6 +52,8 @@ test("Kanban keeps dragged priorities across reload, supports keyboard moves and
     board.getByRole("region", { name, exact: true });
   const enquiries = lane("Enquiry").getByRole("article");
   await expect(enquiries).toHaveCount(2);
+  await expect(enquiries.first()).toContainText("Jules Smith");
+  await page.getByLabel("Sort Kanban").selectOption("manual");
   await expect(lane("Design").getByRole("listitem")).toHaveCount(3);
   await expect(enquiries.first()).toContainText("Alex Green");
   await expect(enquiries.first()).not.toContainText("NP-00002");
@@ -222,6 +224,7 @@ test("dragging down a long column scrolls the page to the last order", async ({
     await db.$disconnect();
   }
   await page.goto("/admin/orders?view=kanban");
+  await page.getByLabel("Sort Kanban").selectOption("manual");
   const column = page.getByRole("region", { name: "Design", exact: true });
   const cards = column.getByRole("article");
   await expect(cards).toHaveCount(7);

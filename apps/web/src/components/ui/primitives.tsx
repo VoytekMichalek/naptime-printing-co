@@ -128,7 +128,7 @@ export function ErrorState({
 }
 export function Loading() {
   return (
-    <p role="status" className="py-12 text-stone-500">
+    <p role="status" className="studio-loading py-12 text-stone-500">
       Loading…
     </p>
   );
@@ -149,7 +149,7 @@ export function Modal({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-stone-900/35 backdrop-blur-sm" />
+        <Dialog.Overlay className="studio-overlay fixed inset-0 z-40 bg-stone-900/35 backdrop-blur-sm" />
         <Dialog.Content className="studio-modal fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-2xl bg-white p-6 shadow-xl">
           <Dialog.Title className="display pr-10 text-2xl [overflow-wrap:anywhere]">
             {title}

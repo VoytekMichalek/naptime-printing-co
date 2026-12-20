@@ -12,6 +12,8 @@ When creating or editing an order, scroll to the end of the form below Internal 
 
 The Orders button stays at the top as you scroll. Tap it to return to Kanban. On a phone, tap Notes near Edit order to jump to the order’s notes. If you opened a past order from Completed, use Completed near the order title to return there.
 
+On a phone, swipe right from the left side of the order to return to the screen you came from. Start on a clear area away from fields or buttons. Close any dialog and finish editing first. If you opened a direct order link, the swipe takes you to Orders.
+
 The tracker at the top of Overview shows a tick on completed steps and highlights the current step in purple. Tap a step to reach its controls. Choose Start design when the customer confirms an enquiry.
 
 ## Design and approval
@@ -32,11 +34,17 @@ Choose Edit progress to update the totals. Mark printed finishes the entire line
 
 If everything is printed but vinyl still needs cutting, the order shows Awaiting vinyl cutting. Once every item is printed and all required cutting is complete, the status changes to Ready. The card shows Pickup or Shipping. The status beside Edit order lets you undo a step for the whole order.
 
+## Record what you paid for postage
+
+Open a postage order and go to Overview → Shipping → Add postage expense. Enter the amount you paid, check Paid on and choose Save expense. The date starts at the shipping date if recorded, or today. You can also do this after shipping by opening the order in Completed.
+
+The expense appears in Finances and Reports. The customer’s total and balance stay the same, even when you offered free postage. Use Edit postage expense to correct the amount or date, or choose Remove expense and confirm. Changing the order to pickup keeps any cost you already recorded.
+
 ## Handover
 
 Check the balance, choose the date and tap Mark shipped or Mark picked up. The order moves from Orders to Completed even if the customer still owes money. You can still record payments there or in Finances.
 
-To correct a date, delivery details, postage or tracking, open the order in Completed and choose Edit order. If you recorded the handover too soon, tap the status beside Edit order. Choose Return to Ready and confirm. This clears the handover date and puts the job back in Orders. The status menu also lets you cancel or reopen an order.
+To correct a date, delivery details, the customer’s postage charge or tracking, open the order in Completed and choose Edit order. If you recorded the handover too soon, tap the status beside Edit order. Choose Return to Ready and confirm. This clears the handover date and puts the job back in Orders. The status menu also lets you cancel or reopen an order.
 
 ## Notes and money
 

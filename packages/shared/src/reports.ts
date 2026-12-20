@@ -27,7 +27,13 @@ export type ReportOrder = Pick<
 };
 export type ReportSupply = Pick<
   Supply,
-  "id" | "supplier" | "totalCents" | "orderedOn" | "paidOn" | "status"
+  | "id"
+  | "supplier"
+  | "totalCents"
+  | "orderedOn"
+  | "paidOn"
+  | "status"
+  | "postageOrderId"
 >;
 export type ReportData = { orders: ReportOrder[]; supplies: ReportSupply[] };
 

@@ -7,6 +7,7 @@ import {
 } from "./stages.js";
 import { Router } from "express";
 import { moveCard } from "./board.js";
+import { savePostageExpense } from "./postage.js";
 import { printedQuantity, printWork } from "./printing.js";
 import { z } from "zod";
 import {
@@ -19,6 +20,7 @@ import {
   stageSchema,
   approvalSchema,
   paymentSchema,
+  postageExpenseSchema,
 } from "@naptime/shared";
 import { prisma } from "../../lib/db.js";
 import { HttpError } from "../../lib/errors.js";
@@ -156,6 +158,15 @@ orderRouter.get("/:id", async (req, res) =>
 orderRouter.put("/:id", async (req, res) => {
   const id = z.uuid().parse(req.params.id);
   await updateOrder(id, orderSchema.parse(req.body), res.locals.user.id);
+  res.json(await loadOrder(id));
+});
+orderRouter.put("/:id/postage-expense", async (req, res) => {
+  const id = z.uuid().parse(req.params.id);
+  await savePostageExpense(
+    id,
+    postageExpenseSchema.parse(req.body),
+    res.locals.user.id,
+  );
   res.json(await loadOrder(id));
 });
 orderRouter.post("/:id/notes", async (req, res) => {

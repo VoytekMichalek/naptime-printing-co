@@ -52,6 +52,7 @@ export function OrderNotes({ order }: { order: Order }) {
         </p>
       )}
       <form
+        data-swipe-blocked={form.formState.isDirty}
         className="space-y-3"
         onSubmit={form.handleSubmit((v) => save.mutate(v))}
       >

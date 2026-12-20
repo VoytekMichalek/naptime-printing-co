@@ -24,6 +24,8 @@ Outstanding and Print time left update when you choose one of these groups or ch
 
 On a computer, choose List for a table. Select the Stage heading to sort by production progress and select it again to reverse the order. Order list clears the filters and includes cancelled jobs. On a phone, Orders always uses Kanban.
 
+On your phone, swipe right from near the left edge of an order, product or customer. Release when the arrow turns purple to go back. For example, open an order from a filtered board and swipe back to return to the same cards. To cancel, slide your finger back before lifting it. Use your phone’s Reduce Motion setting if you prefer instant screen changes.
+
 ## Find a completed order
 
 Choose Completed in the menu to see picked up and shipped orders, most recent handover first. Ready orders stay in Orders until you record the handover.
@@ -44,7 +46,9 @@ Each card starts with the customer and lists every item and quantity. The calend
 
 Look at the bottom of the card for the estimate, balance owing, amount paid or credit. Open the order to see its order number.
 
-Drag a card up or down its column to put the most urgent jobs at the top. On a phone, drag the six dots on the card. Hold the card near the top or bottom of the screen to scroll the page as you drag. You can also tap the dots for Move up and Move down, or focus them and press the up or down arrow key. The studio shares the saved order of cards. Sorting the List leaves these priorities alone.
+Each column starts with the earliest due date. When orders share a date, the one entered first comes first. Orders without a due date come last.
+
+To set your own order, change Due date to Manual priority above the board. Drag a card up or down its column. On a phone, drag the six dots on the card. Hold the card near the top or bottom of the screen to scroll the page as you drag. You can also tap the dots for Move up and Move down, or focus them and press the up or down arrow key. The studio shares the saved order of cards. Switching back to Due date or sorting the List keeps your saved priorities.
 
 To change stage, drag the card to another column or tap the dots and choose a stage. Review the change before confirming. Open the order to approve a draft or record printing progress for each item. A partly printed order stays in Approved.
 

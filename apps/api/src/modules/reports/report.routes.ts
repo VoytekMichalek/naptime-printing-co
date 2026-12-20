@@ -50,6 +50,7 @@ reportRouter.get("/", async (_req, res) => {
         orderBy: { orderedOn: "desc" },
         select: {
           id: true,
+          postageOrderId: true,
           supplier: true,
           orderedOn: true,
           paidOn: true,

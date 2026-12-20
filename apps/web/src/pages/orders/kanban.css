@@ -38,9 +38,13 @@
   padding: 0 16px 16px;
 }
 .board-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
   font-size: 13px;
   color: #70667e;
-  padding-block: 12px;
+  padding-block: 4px 8px;
 }
 .board-track {
   display: flex;

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0 — 20 December 2026
+
+### Orders and postage
+
+- Kanban now shows the earliest due orders first in each stage. Orders with the same due date appear in the order you entered them. Undated jobs come last. Choose Manual priority to use your saved drag order.
+- Open a postage order and choose Overview → Shipping → Add postage expense. Enter what you paid and the payment date, even after shipping. You can correct or remove the expense later.
+- Finances and Reports include actual postage in Expenses. The customer’s charge and balance stay the same. Record each postage cost once to avoid counting it again as a supply order.
+
+### Getting around
+
+- On a phone, swipe right from the left side of an order, customer or product to go back. Release when the arrow turns purple. Returning to Kanban restores your filters and scroll position.
+- Short transitions soften screen changes, tabs and dialogs. The studio follows your device’s reduced motion preference.
+
 ## 0.3.0 — 20 December 2026
 
 ### New features

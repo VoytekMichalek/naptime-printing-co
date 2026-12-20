@@ -223,3 +223,28 @@ CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2
 ```
 
 The frozen install, shared and web builds, web and API type checks, selected browser test type checks, targeted lint and formatting checks, guardrails, release notes and Git diff checks passed. A separate layout check with eleven sample orders at nine widths from 320 to 1580 CSS pixels found no horizontal overflow. The Ready label check confirmed the existing board API value remains valid. GitHub runs the complete CI and image checks.
+
+## v0.4.0 candidate · 20 December 2026
+
+The focused run used the pinned tools, the isolated PostgreSQL database and test bucket. The shared, API and web builds, their type checks, selected Playwright type checks, targeted ESLint and Prettier checks, source guardrails and release notes extraction passed. The additive postage migration applied to the test and local preview databases.
+
+All 13 focused integration checks passed. They covered version conflicts, invalid expenses, changing the payment date, concurrent saves, free postage, switching to pickup, removing and restoring a cost, and reconciling orders with both cash views.
+
+The initial browser checks exposed a customer link selector mismatch, touch retargeting near buttons and a five-pixel scroll shift in WebKit. A desktop trace also showed that the test could sample the board while its layout was changing. The swipe now checks the contact point, history navigation fades without moving vertically, and the test waits for the sorted board, fonts and entrance animation before measuring. The scroll tolerance and full-card visibility checks are unchanged. A longer exploratory browser run was interrupted and the remaining checks were split into smaller invocations.
+
+After those fixes the six navigation and board journeys passed ten consecutive times on desktop Chromium, Pixel 7 Chromium and iPhone 13 WebKit with one worker and no retries (180 checks). Mobile Chromium used CDP touch events. WebKit used synthetic touch events. Native gestures on physical phones remain unverified.
+
+```sh
+mise exec -- pnpm exec vitest run tests/postage.integration.test.ts tests/finances.integration.test.ts tests/board.integration.test.ts tests/reports.integration.test.ts tests/order-crm.integration.test.ts
+for round in $(seq 1 10); do
+  CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/swipe.spec.ts e2e/kanban.spec.ts e2e/order-navigation.spec.ts e2e/orders.spec.ts --grep 'swipe|Kanban keeps dragged|dragging down|order navigation stays|one ready queue' --max-failures=1 --output="test-results/studio-motion-$round" || exit 1
+done
+```
+
+The remaining 33 checks passed on the same three projects. They covered automatic due dates and manual priority, booked and corrected postage linked from both finance screens, reduced motion, order entry, reporting, completion and the responsive order views. All browser runs used the existing local browser cache with the WebKit AVIF library. The full suites and image scans run in GitHub.
+
+```sh
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/board-dates.spec.ts e2e/postage.spec.ts e2e/motion.spec.ts --max-failures=1 --output=test-results/postage-final
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/reports.spec.ts e2e/finances.spec.ts e2e/studio.spec.ts --max-failures=1 --output=test-results/postage-finance-final
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/orders.spec.ts e2e/completed.spec.ts --grep-invert 'one ready queue' --max-failures=1 --output=test-results/postage-orders-final
+```

@@ -57,3 +57,7 @@ The read-only helper retrieved main at 2026-12-20T02:45:33.399Z. Revision b26c3b
 ## Order form and v0.3.0 release
 
 The read-only helper retrieved main at 2026-12-20T03:05:35.029Z. Revision b26c3b14c98aa17a2b929d1f211e8d11cbb0440b matches the adopted baseline and remains fixed for this release.
+
+## Kanban due dates, postage expenses, mobile navigation and v0.4.0 release
+
+The read-only helper retrieved main at 2026-12-20T03:58:04.736Z. Revision b26c3b14c98aa17a2b929d1f211e8d11cbb0440b matches the adopted baseline and remains fixed for this change.
