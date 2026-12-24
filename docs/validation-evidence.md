@@ -330,3 +330,13 @@ mise exec -- pnpm audit --audit-level high
 mise exec -- pnpm exec vitest run tests/security.integration.test.ts tests/order-crm.integration.test.ts
 CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/access.spec.ts --output=test-results/release-passkeys --max-failures=1
 ```
+
+The [next run](https://github.com/VoytekMichalek/naptime-printing-co/actions/runs/51495509406) passed the audit and 34 Vitest cases but failed on an unhandled Prisma rejection. The catalogue preview test disconnected while the final background refresh was recording its result. The two integration files that trigger refreshes now observe the original calls and wait for their promises before disconnecting. Production behaviour, timeouts and assertions are unchanged.
+
+All 20 checks passed over ten consecutive rounds with the existing serial Vitest configuration and zero retries. Focused TypeScript, ESLint, Prettier, guardrails and diff checks passed.
+
+```sh
+for round in {1..10}; do
+  mise exec -- pnpm exec vitest run --retry=0 tests/catalogue-preview.integration.test.ts tests/workflow.integration.test.ts || exit 1
+done
+```

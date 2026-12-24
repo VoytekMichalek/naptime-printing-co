@@ -1,7 +1,8 @@
-import { beforeAll, afterAll, it, expect } from "vitest";
+import { beforeAll, it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { clear, staff, client, prisma, app, origin } from "./helpers";
+import { disconnectAfterPublication } from "./publication-teardown";
 import { initialiseStorage } from "../apps/api/src/modules/files/storage.js";
 import { createRequire } from "node:module";
 const sharp = createRequire(
@@ -11,7 +12,7 @@ beforeAll(async () => {
   await clear();
   await initialiseStorage();
 });
-afterAll(() => prisma.$disconnect());
+disconnectAfterPublication();
 it("converts once, reuses customers, preserves snapshots, requires approval, versions drafts and records refunds", async () => {
   const { cookie } = await staff();
   const c = client(cookie);

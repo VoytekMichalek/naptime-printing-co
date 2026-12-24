@@ -4,6 +4,8 @@ Use pinned mise/pnpm. Complete CI runs on GitHub-hosted Ubuntu for this public p
 
 ## Focused commands
 
+Catalogue preview and workflow integration tests run the real publication refresh in the background. Their teardown waits for each refresh before closing Prisma. Use `disconnectAfterPublication()` from `tests/publication-teardown.ts` in integration files that trigger a refresh. The browser publication checks still use the real site and API.
+
 pnpm typecheck and pnpm guardrails do not require test data. Start local storage with pnpm services:up. Then node scripts/test-services.mjs starts a separate disposable PostgreSQL container on an automatically allocated loopback port, database naptime_test, and creates ignored mode-0600 .local/test-env.json. It never targets the development database on 55437. Tests refuse a different database name. Stop this disposable container with node scripts/test-services.mjs stop.
 
 Select relevant files or test names, for example pnpm exec vitest run tests/workflow.integration.test.ts. Build the apps before browser checks, then select a journey: pnpm exec playwright test e2e/access.spec.ts --project=desktop. The production-built site and compiled admin run behind an isolated same-origin test proxy at localhost:3019. Test data and sessions are disposable. Test storage uses its own bucket, never production R2.

@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 import request from "supertest";
-import { app, clear, client, prisma, staff, origin } from "./helpers";
+import { app, clear, client, staff, origin } from "./helpers";
+import { disconnectAfterPublication } from "./publication-teardown";
 import { initialiseStorage } from "../apps/api/src/modules/files/storage.js";
 import { createRequire } from "node:module";
 const sharp = createRequire(
@@ -10,7 +11,7 @@ beforeAll(async () => {
   await clear();
   await initialiseStorage();
 });
-afterAll(() => prisma.$disconnect());
+disconnectAfterPublication();
 it("publishes a reviewed quote-only listing before photos, keeps drafts private and removes the last photo safely", async () => {
   const { cookie } = await staff();
   const c = client(cookie);
