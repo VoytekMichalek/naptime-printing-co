@@ -18,6 +18,10 @@
 - On a mixed order, choose the item for each photo or use Whole order for a shared picture. To sort older work, open the order in Orders or Completed and choose Organise photos. Earlier versions move with each photo.
 - Product galleries show finished work. Drafts, including approved designs, stay on the order.
 
+### Maintenance
+
+- Updated Better Auth and its passkey package to 1.7.31. You can keep using your existing passkeys.
+
 ## 0.4.0 — 20 December 2026
 
 ### Orders and postage

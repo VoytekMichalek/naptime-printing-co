@@ -320,3 +320,13 @@ CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2
 ```
 
 Both reports and Transactions fit the same six preview widths. Two sample purchases without payment dates added $118.50 to expenses on their order dates. Customer balances remained $506. Shared, API and web builds, focused type checks, lint, formatting, guardrails and Git diff checks passed.
+
+### v0.5.0 candidate · 24 December 2026
+
+The [first CI run](https://github.com/VoytekMichalek/naptime-printing-co/actions/runs/51494611180) stopped at the dependency audit for [GHSA-q747-mqgr-4gh7](https://github.com/advisories/GHSA-q747-mqgr-4gh7). Both workspace consumers now pin Better Auth and its passkey package to 1.7.31. The minimum release age and audit thresholds are unchanged. The frozen install, dependency audit, API and web builds, web type check and guardrails passed. Nine focused API checks and both Chromium passkey journeys passed on disposable services, covering initial setup, invitation, adding a spare key, protecting the last key and sign-in.
+
+```sh
+mise exec -- pnpm audit --audit-level high
+mise exec -- pnpm exec vitest run tests/security.integration.test.ts tests/order-crm.integration.test.ts
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/access.spec.ts --output=test-results/release-passkeys --max-failures=1
+```
