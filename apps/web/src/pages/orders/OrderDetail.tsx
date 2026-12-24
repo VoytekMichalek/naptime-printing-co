@@ -113,9 +113,9 @@ export function OrderDetail() {
               </p>
             )}
           <Progress order={o} onJump={jump} />
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+          <div className="order-sections mb-5 flex flex-wrap items-center justify-between gap-2">
             <nav
-              className="order-sections w-full flex justify-between gap-1 rounded-2xl border border-[#e8e2f1] bg-white p-1 sm:w-fit sm:justify-start"
+              className="w-full flex justify-between gap-1 rounded-2xl border border-[#e8e2f1] bg-white p-1 sm:w-fit sm:justify-start"
               aria-label="Order sections"
             >
               {["Overview", "Files", "Payments", "History"].map((t) => (

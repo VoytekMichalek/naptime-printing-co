@@ -340,3 +340,14 @@ for round in {1..10}; do
   mise exec -- pnpm exec vitest run --retry=0 tests/catalogue-preview.integration.test.ts tests/workflow.integration.test.ts || exit 1
 done
 ```
+
+The [following run](https://github.com/VoytekMichalek/naptime-printing-co/actions/runs/51496432080) passed the API suite and caught a missing transition on the desktop order History tab. The new photo controls had separated the tabs from their content. Moving the section class to the controls row restored the existing animation selector and kept the small-screen spacing scoped to the tabs.
+
+The unchanged transition test passed ten consecutive rounds on desktop Chromium, mobile Chromium and WebKit with one worker and zero retries. All three photo journeys passed on the same build. Web type checks, lint, formatting, guardrails and diff checks passed.
+
+```sh
+for round in {1..10}; do
+  CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/motion.spec.ts --output="test-results/order-tabs-$round" --max-failures=1 || exit 1
+done
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/photo-links.spec.ts --output=test-results/release-photos --max-failures=1
+```

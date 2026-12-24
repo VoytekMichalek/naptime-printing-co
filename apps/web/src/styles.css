@@ -333,11 +333,11 @@ form input[type="checkbox"] {
   }
 }
 @media (max-width: 365px) {
-  .order-sections {
+  .order-sections > nav {
     margin-inline: -8px;
     gap: 0;
   }
-  .order-sections button {
+  .order-sections > nav button {
     font-size: 11px;
   }
 }
