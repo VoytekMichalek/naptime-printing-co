@@ -129,13 +129,21 @@ test("product history groups past work without losing approval, with a compact p
   await expect(
     page.getByText("1 made · 1 order", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Photos (3)" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Photos (2)" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "proof.png" })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Approved", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("img", { name: "last-year.png" })).toBeVisible();
   await page.getByRole("button", { name: "Printed", exact: true }).click();
   await expect(page.getByRole("img", { name: "board.png" })).toBeVisible();
   await expect(page.getByRole("img", { name: "proof.png" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Approved", exact: true }).click();
-  await page.getByRole("img", { name: "proof.png" }).click();
+  await expect(page.getByRole("img", { name: "last-year.png" })).toHaveCount(0);
+  await page.getByRole("img", { name: "board.png" }).click();
   await page.getByRole("link", { name: /Open NP-/ }).click();
+  await expect(
+    page.locator("#step-2").getByRole("img", { name: "proof.png" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Mark vinyl cut" }),
   ).toBeVisible();

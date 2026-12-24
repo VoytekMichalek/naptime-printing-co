@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useIsMutating, useQuery } from "@tanstack/react-query";
+import { dateLabel } from "../../lib/dates";
 import { PaymentForm } from "../orders/PaymentForm";
 import { ChevronRight, PackageCheck, Search } from "lucide-react";
 import {
   money,
   statusLabel,
   toCents,
-  supplyStatuses,
   type Order,
   type Supply,
   type OrderSummary,
@@ -21,7 +21,6 @@ import {
   Loading,
   Empty,
 } from "../../components/ui/primitives";
-import { Picker } from "../../components/ui/Picker";
 import { Calendar } from "../../components/ui/Calendar";
 import { Button } from "../../components/ui/button";
 import { outstanding } from "../orders/orderList";
@@ -35,12 +34,17 @@ export function SupplyForm({ supply, close }: { supply?: Supply } & Close) {
   const [amount, setAmount] = useState(
     supply ? (supply.totalCents / 100).toFixed(2) : "",
   );
-  const [orderedOn, setOrderedOn] = useState(supply?.orderedOn ?? today());
-  const [paidOn, setPaidOn] = useState(supply?.paidOn ?? today());
-  const [status, setStatus] = useState<Supply["status"]>(
-    supply?.status ?? "Ordered",
+  const [date, setDate] = useState(
+    supply?.paidOn ?? supply?.orderedOn ?? today(),
   );
-  const invalid = status === "Paid" && paidOn < orderedOn;
+  const [cancelled, setCancelled] = useState(supply?.status === "Cancelled");
+  // Keep an older purchase's original order date when a separate payment date was recorded.
+  const earlierOrder =
+    supply?.paidOn && supply.orderedOn !== supply.paidOn
+      ? supply.orderedOn
+      : null;
+  const orderedOn = earlierOrder ?? date;
+  const invalid = !cancelled && date < orderedOn;
   const save = useAction(
     async () => {
       const data = {
@@ -48,8 +52,8 @@ export function SupplyForm({ supply, close }: { supply?: Supply } & Close) {
         description,
         reference,
         orderedOn,
-        paidOn: status === "Paid" ? paidOn : null,
-        status,
+        paidOn: cancelled ? null : date,
+        status: cancelled ? "Cancelled" : "Paid",
         totalCents: toCents(amount),
       };
       if (supply)
@@ -60,12 +64,12 @@ export function SupplyForm({ supply, close }: { supply?: Supply } & Close) {
         );
       return send("/admin/finances/supplies", { ...data, submissionId });
     },
-    () => close(orderedOn, ...(status === "Paid" ? [paidOn] : [])),
+    () => close(cancelled ? orderedOn : date),
   );
   return (
     <Modal
-      title={supply ? "Edit supply order" : "New supply order"}
-      description="Record a purchase for the studio. Nothing is sent to the supplier."
+      title={supply ? "Edit purchase" : "Record purchase"}
+      description="Enter what you paid for supplies, including delivery."
       open
       onOpenChange={(v) => {
         if (!v && !save.isPending) close();
@@ -81,7 +85,7 @@ export function SupplyForm({ supply, close }: { supply?: Supply } & Close) {
         <Field label="Supplier">
           <Input
             required
-            placeholder="Where did you order from?"
+            placeholder="Where did you buy it?"
             maxLength={160}
             value={supplier}
             onChange={(e) => setSupplier(e.target.value)}
@@ -98,7 +102,7 @@ export function SupplyForm({ supply, close }: { supply?: Supply } & Close) {
           />
         </Field>
         <div className="grid gap-3 min-[460px]:grid-cols-2">
-          <Field label="Order total (AUD)">
+          <Field label="Amount paid (AUD)">
             <Input
               required
               inputMode="decimal"
@@ -119,36 +123,32 @@ export function SupplyForm({ supply, close }: { supply?: Supply } & Close) {
               placeholder="Receipt number"
             />
           </Field>
-          <Field label="Order date">
-            <Calendar required value={orderedOn} onPick={setOrderedOn} />
+          <Field
+            label="Purchase date"
+            error={
+              invalid
+                ? "Choose a payment date on or after the original order date."
+                : undefined
+            }
+          >
+            <Calendar required value={date} onPick={setDate} />
           </Field>
-          <Field label="Supply status">
-            <Picker
-              value={status}
-              choices={supply ? supplyStatuses : ["Ordered", "Paid"]}
-              onPick={(v) => setStatus(v as Supply["status"])}
-            />
-          </Field>
-          {status === "Paid" && (
-            <Field
-              label="Paid on"
-              error={
-                invalid
-                  ? "Choose a date on or after the order date."
-                  : undefined
-              }
-            >
-              <Calendar required value={paidOn} onPick={setPaidOn} />
-            </Field>
-          )}
         </div>
-        <p className="rounded-xl bg-[#f5f1fc] px-3 py-2 text-sm text-[#715d88]">
-          {status === "Paid"
-            ? "Counted as spending on the payment date."
-            : status === "Ordered"
-              ? "Shown as unpaid until you mark it paid."
-              : "Excluded from spending and unpaid supplies."}
-        </p>
+        {earlierOrder && (
+          <p className="text-sm text-[#716580]">
+            Originally ordered on {dateLabel(earlierOrder)}.
+          </p>
+        )}
+        {supply && (
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={cancelled}
+              onChange={(e) => setCancelled(e.target.checked)}
+            />
+            Cancelled purchase · exclude from expenses
+          </label>
+        )}
         {save.error && <ErrorState error={save.error} />}
         <Button
           disabled={
@@ -156,7 +156,7 @@ export function SupplyForm({ supply, close }: { supply?: Supply } & Close) {
           }
         >
           <PackageCheck size={17} />
-          {save.isPending ? "Saving…" : "Save supply order"}
+          {save.isPending ? "Saving…" : "Save purchase"}
         </Button>
       </form>
     </Modal>
@@ -176,11 +176,15 @@ function RecordPayment({
   if (order.error) return <ErrorState error={order.error} />;
   return <PaymentForm order={order.data} back={back} close={close} />;
 }
-export function PaymentDialog({ close }: Close) {
+export function PaymentDialog({
+  close,
+  initialOrderId = "",
+}: Close & { initialOrderId?: string }) {
   const saving = useIsMutating() > 0;
   const [search, setSearch] = useState("");
-  const [id, setId] = useState("");
+  const [id, setId] = useState(initialOrderId);
   const orders = useQuery({
+    enabled: !id,
     queryKey: ["orders"],
     queryFn: () => api<OrderSummary[]>("/admin/orders"),
   });
@@ -196,7 +200,11 @@ export function PaymentDialog({ close }: Close) {
   return (
     <Modal
       title="Record payment"
-      description="Choose the customer order for a payment or deposit you’ve received."
+      description={
+        id
+          ? "Check the order and enter the amount you received."
+          : "Choose the customer order for a payment or deposit you’ve received."
+      }
       open
       onOpenChange={(v) => {
         if (!v && !saving) close();

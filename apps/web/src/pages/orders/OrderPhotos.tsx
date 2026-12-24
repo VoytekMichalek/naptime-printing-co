@@ -1,4 +1,4 @@
-import { Picker } from "../../components/ui/Picker";
+import { PhotoEditor, type PhotoUpload } from "./PhotoLinks";
 import { useState, useRef } from "react";
 import { useMutation, useIsMutating } from "@tanstack/react-query";
 import {
@@ -14,7 +14,7 @@ import { ApprovalPhotos } from "./ApprovalPhotos";
 import { api } from "../../lib/api";
 
 import { Button } from "../../components/ui/button";
-import { ErrorState, Modal, Field } from "../../components/ui/primitives";
+import { ErrorState, Modal } from "../../components/ui/primitives";
 import { refresh } from "./OrderExtras";
 import { dateLabel, timestamp } from "../../lib/dates";
 
@@ -27,7 +27,7 @@ export function OrderPhotos({
   order: Order;
   category: Category;
 }) {
-  const [item, setItem] = useState("");
+  const [batch, setBatch] = useState<File[] | null>(null);
   const [draft, setDraft] = useState<File[] | null>(null);
   const replaceInput = useRef<HTMLInputElement>(null);
   const [append, setAppend] = useState(false);
@@ -52,7 +52,7 @@ export function OrderPhotos({
 
   const upload = useMutation({
     mutationKey,
-    mutationFn: async (files: File[] | FormData) => {
+    mutationFn: async (files: PhotoUpload[] | FormData) => {
       if (files instanceof FormData) {
         setProgress("Saving approved photos…");
         await api(
@@ -62,7 +62,7 @@ export function OrderPhotos({
         return;
       }
       let version = order.version;
-      for (const [index, file] of files.entries()) {
+      for (const [index, { file, itemId }] of files.entries()) {
         setProgress(`Saving photo ${index + 1} of ${files.length}…`);
         const body = new FormData();
         body.append("file", file);
@@ -70,7 +70,7 @@ export function OrderPhotos({
           category,
           version: String(version),
         });
-        if (category === "finished" && item) query.set("itemId", item);
+        if (itemId !== "order") query.set("itemId", itemId);
         try {
           if (file.size > 20 * 1024 * 1024)
             throw new Error("Choose a photo under 20 MB.");
@@ -89,7 +89,10 @@ export function OrderPhotos({
       }
     },
     onSuccess: () => setDraft(null),
-    onSettled: () => refresh(order),
+    onSettled: () => {
+      setBatch(null);
+      return refresh(order);
+    },
   });
   const download = useMutation({
     mutationFn: async (id: string) => {
@@ -133,25 +136,22 @@ export function OrderPhotos({
           if (isDraft) {
             setAppend(approved);
             setDraft(files);
-          } else upload.mutate(files);
+          } else if (order.items.length > 1) setBatch(files);
+          else upload.mutate(files.map((file) => ({ file, itemId: "order" })));
         }}
       />
-      {category === "finished" && order.items.length > 1 && (
-        <div className="mb-3">
-          <Field label="Photos for">
-            <Picker
-              value={item}
-              onPick={setItem}
-              choices={[
-                ["", "Whole order"],
-                ...order.items.map(
-                  (i, index) =>
-                    [i.id, `${index + 1} · ${i.description}`] as const,
-                ),
-              ]}
-            />
-          </Field>
-        </div>
+      {batch && (
+        <PhotoEditor
+          order={order}
+          close={() => setBatch(null)}
+          batch={{
+            files: batch,
+            upload: (files) => upload.mutate(files),
+            pending: upload.isPending,
+            progress,
+            finished: category === "finished",
+          }}
+        />
       )}
       {reference ? (
         <div className="flex items-center justify-between gap-2">
@@ -241,9 +241,14 @@ export function OrderPhotos({
               alt={a.originalName}
               className="size-full object-cover transition-transform hover:scale-105"
             />
-            {(a.category === "finished" || a.category === "draft") && (
+            {(order.items.length > 1 ||
+              a.category === "finished" ||
+              a.category === "draft") && (
               <span className="absolute inset-x-0 bottom-0 truncate px-1 bg-[#30234b]/80 py-1 text-[11px] font-semibold text-white">
-                {ids.includes(a.id) ? (
+                {order.items.length > 1 && category !== "draft" ? (
+                  (order.items.find((item) => item.id === a.orderItemId)
+                    ?.description ?? "Whole order")
+                ) : ids.includes(a.id) ? (
                   a.orderItemId ? (
                     <>
                       <Check
@@ -289,7 +294,8 @@ export function OrderPhotos({
           active
             ? [
                 order.items.find((i) => i.id === active.orderItemId)
-                  ?.description,
+                  ?.description ??
+                  (order.items.length > 1 ? "Whole order" : null),
                 timestamp(active.createdAt),
               ]
                 .filter(Boolean)

@@ -1,10 +1,17 @@
 import { Reports } from "./pages/reports/Reports";
-import { Finances } from "./pages/finances/Finances";
+import { Transactions } from "./pages/finances/Transactions";
 import { Products } from "./pages/products/Products";
 import { ProductDetail } from "./pages/products/ProductDetail";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Routes, Route, Link, Navigate } from "react-router-dom";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Link,
+  Navigate,
+  useLocation,
+} from "react-router-dom";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import type { Person } from "@naptime/shared";
@@ -23,6 +30,10 @@ import { OrderDetail } from "./pages/orders/OrderDetail";
 import { System, Guides } from "./pages/System";
 import "./styles.css";
 import "./studio-layout.css";
+function LegacyFinances() {
+  const { search, hash } = useLocation();
+  return <Navigate replace to={{ pathname: "/transactions", search, hash }} />;
+}
 function App() {
   const q = useQuery({
     queryKey: ["me"],
@@ -44,7 +55,8 @@ function App() {
         <Route element={<Shell user={q.data} />}>
           <Route index element={<Navigate to="/orders" replace />} />
           <Route path="customers/:id" element={<CustomerDetail />} />
-          <Route path="finances" element={<Finances />} />
+          <Route path="transactions" element={<Transactions />} />
+          <Route path="finances" element={<LegacyFinances />} />
           <Route path="reports" element={<Reports />} />
           <Route path="products" element={<Products />} />
           <Route path="products/:id" element={<ProductDetail />} />

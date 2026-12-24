@@ -61,3 +61,15 @@ The read-only helper retrieved main at 2026-12-20T03:05:35.029Z. Revision b26c3b
 ## Kanban due dates, postage expenses, mobile navigation and v0.4.0 release
 
 The read-only helper retrieved main at 2026-12-20T03:58:04.736Z. Revision b26c3b14c98aa17a2b929d1f211e8d11cbb0440b matches the adopted baseline and remains fixed for this change.
+
+## Order filters and Completed board
+
+The read-only helper retrieved main at 2026-12-20T05:30:33.963Z. Revision b26c3b14c98aa17a2b929d1f211e8d11cbb0440b matches the adopted baseline and remains fixed for this change.
+
+## Reports, payment follow-up and product galleries
+
+The read-only helper retrieved main at 2026-12-24T01:27:04.403Z. Revision 6f14943094b4ac1835b1f04405e9d18b3f840661 is the fixed reference for this work. The adopted baseline b26c3b14c98aa17a2b929d1f211e8d11cbb0440b and approved exceptions remain in place.
+
+## v0.5.0 release
+
+The read-only helper retrieved main at 2026-12-24T02:46:20.572Z. Revision 6f14943094b4ac1835b1f04405e9d18b3f840661 is the fixed release reference. The adopted baseline and the approved CI, publication and CRM deployment exceptions remain unchanged.

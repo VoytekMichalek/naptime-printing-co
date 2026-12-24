@@ -20,6 +20,10 @@ afterAll(async () => {
 it("keeps calendar boundaries inclusive, gaps explicit and comparisons non-overlapping", () => {
   const feb = { from: "2024-02-01", to: "2024-02-29" };
   expect(reportPeriod("Last month", "2024-03-31", feb)).toEqual(feb);
+  expect(reportPeriod("Last 7 days", "2024-03-03", feb)).toEqual({
+    from: "2024-02-26",
+    to: "2024-03-03",
+  });
   expect(previousPeriod(feb)).toEqual({ from: "2024-01-03", to: "2024-01-31" });
   expect(previousYear(feb)).toEqual({ from: "2023-02-01", to: "2023-02-28" });
   expect(reportPeriod("Financial year to date", "2024-06-30", feb).from).toBe(
@@ -132,7 +136,7 @@ it("reconciles the report with the ledger and uses actual Brisbane entry and han
   await payment(first.id, "reversal", -700, "2026-07-03", extra.id);
   await payment(cancelled.id, "payment", 500, "2026-08-31");
   await payment(cancelled.id, "refund", -500, "2026-12-31");
-  await payment(first.id, "refund", -100, "2027-01-01");
+  const refund = await payment(first.id, "refund", -100, "2027-01-01");
   for (const status of ["Ordered", "Paid", "Cancelled"]) {
     await prisma.supplyOrder.create({
       data: {
@@ -151,10 +155,22 @@ it("reconciles the report with the ledger and uses actual Brisbane entry and han
   expect(snapshot.headers["cache-control"]).toContain("no-store");
   expect(snapshot.text).not.toMatch(/private|do-not-send|storageKey|actorId/);
   expect(snapshot.body.supplies).toHaveLength(2);
+  expect(snapshot.body.supplies).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ status: "Paid", paidOn: "2026-07-15" }),
+      expect.objectContaining({ status: "Paid", paidOn: "2026-10-01" }),
+    ]),
+  );
+  expect(
+    await prisma.supplyOrder.count({
+      where: { status: "Ordered", paidOn: null },
+    }),
+  ).toBe(1);
   const period = { from: "2026-07-01", to: "2026-12-31" };
   const { current, prior, series } = buildReport(snapshot.body, period);
   expect(current.placed).toHaveLength(3);
-  expect(current.completed).toHaveLength(3);
+  expect(current.handedOver).toHaveLength(3);
+  expect(current.completed).toHaveLength(0);
   expect(prior.placed).toHaveLength(1);
   expect(current).toMatchObject({
     onTime: 1,
@@ -166,17 +182,16 @@ it("reconciles the report with the ledger and uses actual Brisbane entry and han
     avgOrder: 4150,
   });
   expect(current).toMatchObject({
-    payments: 5350,
+    payments: 4650,
     refunds: -500,
-    corrections: -700,
     received: 4150,
-    spent: 2100,
-    net: 2050,
+    spent: 4200,
+    net: -50,
   });
   expect(series.map((s) => s.running)).toEqual([
-    4150, 4650, 4650, 2550, 2550, 2050,
+    2050, 2550, 2550, 450, 450, -50,
   ]);
-  expect(series.map((s) => s.net)).toEqual([4150, 500, 0, -2100, 0, -500]);
+  expect(series.map((s) => s.net)).toEqual([2050, 500, 0, -2100, 0, -500]);
   const ledger = (await c.get("/admin/finances")).body;
   for (const s of [current, ...series]) {
     const cash = cashSummary(ledger, s);
@@ -186,4 +201,25 @@ it("reconciles the report with the ledger and uses actual Brisbane entry and han
       net: cash.profit,
     });
   }
+  // Current settlement controls completion. It cannot move the physical handover date.
+  await payment(first.id, "reversal", 100, "2027-01-02", refund.id);
+  const after = (await c.get("/admin/reports")).body;
+  const refunds = buildReport(after, { from: "2027-01-01", to: "2027-01-02" });
+  expect(refunds.series.map((s) => s.refunds)).toEqual([-100, 100]);
+  expect(refunds.current).toMatchObject({
+    payments: 0,
+    refunds: 0,
+    received: 0,
+  });
+  expect(
+    buildReport(after, { from: "2026-07-03", to: "2026-07-03" }).current,
+  ).toMatchObject({ payments: -700, refunds: 0, received: -700 });
+  const settled = buildReport(after, period);
+  expect(settled.current.completed.map((o) => o.id)).toEqual([first.id]);
+  expect(settled.series[0]!.completed).toHaveLength(1);
+  expect(settled.current).toMatchObject({
+    rate: 50,
+    turnaround: 1.3,
+    net: -50,
+  });
 });

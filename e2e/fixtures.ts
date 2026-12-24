@@ -32,6 +32,17 @@ export const test = base.extend({
   },
 });
 export { expect };
+export function receipt(actorId: string, amountCents: number, date: string) {
+  return {
+    create: {
+      actorId,
+      date,
+      amountCents,
+      kind: "payment",
+      submissionId: randomUUID(),
+    },
+  };
+}
 export async function session(page: Page) {
   const db = database();
   const id = randomUUID(),
@@ -85,6 +96,14 @@ export async function testImage(width = 600, height = 450) {
 export async function choose(page: Page, field: string, label: string) {
   const toggle = page.getByRole("button", { name: "Filters and sort" });
   if (
+    [
+      "Production status",
+      "Payment status",
+      "Due date filter",
+      "Completed date filter",
+      "Fulfilment",
+      "Sort orders",
+    ].includes(field) &&
     (await toggle.isVisible()) &&
     (await toggle.getAttribute("aria-expanded")) === "false"
   )

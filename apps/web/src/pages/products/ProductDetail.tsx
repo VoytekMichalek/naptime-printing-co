@@ -103,7 +103,7 @@ function Gallery({ product: p }: { product: ProductHistory }) {
       {upload.error && <ErrorState error={upload.error} />}
       {p.photos.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-1">
-          {["All", "Printed", "Approved", "Product"]
+          {["All", "Printed", "Product"]
             .filter((k) => k === "All" || p.photos.some((a) => a.kind === k))
             .map((k) => (
               <button
@@ -146,8 +146,8 @@ function Gallery({ product: p }: { product: ProductHistory }) {
         </div>
       ) : (
         <Empty>
-          Add photos of earlier work here. Finished photos and approved designs
-          from linked orders will appear automatically.
+          Add photos of earlier work here. Finished photos from linked orders
+          appear automatically.
         </Empty>
       )}
       <Modal
@@ -168,8 +168,15 @@ function Gallery({ product: p }: { product: ProductHistory }) {
             <div className="mt-4 flex flex-wrap gap-2">
               {active.orderId && (
                 <Button asChild>
-                  <Link to={"/orders/" + active.orderId}>
-                    Open {active.reference}
+                  <Link
+                    to={
+                      "/orders/" +
+                      active.orderId +
+                      (active.shared ? "?tab=files" : "")
+                    }
+                  >
+                    {active.shared ? "Organise photos on " : "Open "}
+                    {active.reference}
                   </Link>
                 </Button>
               )}

@@ -67,11 +67,43 @@ test("each lane defaults to earliest due, then earliest created, with undated or
   await expect(dialog.getByRole("button", { name: "Move down" })).toHaveCount(
     0,
   );
-  await choose(page, "Stage", "Approved");
+  await choose(page, "Stage", "Awaiting Printing");
   await dialog.getByLabel("No design draft required").check();
   await dialog.getByRole("button", { name: "Confirm move" }).click();
   await expect(
-    page.getByRole("region", { name: "Approved", exact: true }),
+    page.getByRole("region", { name: "Awaiting Printing", exact: true }),
   ).toContainText("Urgent");
   await expect(customers).toHaveText(dates.slice(1));
+
+  const shortcut = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const printing = shortcut("Awaiting Printing");
+  const ready = shortcut("Ready");
+  const search = page.getByLabel("Search orders");
+  await expect(search).toBeHidden();
+  await expect(page.getByLabel("Production status")).toBeHidden();
+  await printing.click();
+  await expect(printing).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: /^Outstanding/ }),
+  ).toContainText("$23.50");
+  await shortcut("Show search").click();
+  await expect(search).toBeFocused();
+  await search.fill("Urgent");
+  await ready.click();
+  await expect(printing).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await expect(search).toHaveValue("Urgent");
+  await shortcut("Filters and sort").click();
+  await expect(page.getByLabel("Production status")).toHaveText("Ready");
+  await ready.click();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await search.press("Escape");
+  await expect(search).toBeHidden();
+  await expect(shortcut("Show search")).toBeFocused();
+  await expect(page.getByRole("article")).toHaveCount(6);
+  await choose(page, "Production status", "Awaiting Printing");
+  await expect(printing).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("article")).toHaveCount(1);
 });

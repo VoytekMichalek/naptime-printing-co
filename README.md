@@ -4,9 +4,9 @@ A private order book for personalised prints. Open [Orders](http://localhost:301
 
 Orders opens in [Kanban](http://localhost:3017/admin/orders). Each stage shows the earliest due orders first. Choose Manual priority to drag cards up or down, or tap a grip to change stage. Desktop users can also switch to [List](http://localhost:3017/admin/orders?view=list). See the [studio guide](docs/user-guide/getting-started.md).
 
-Open [Completed](http://localhost:3017/admin/completed) to find picked up and shipped orders, check handover dates or follow up on unpaid balances.
+Open [Completed](http://localhost:3017/admin/completed) for settled pickups and shipments. Handovers with a balance stay in Orders under Awaiting payment.
 
-Use [Finances](http://localhost:3017/admin/finances) to record payments against orders, log supply purchases and compare receipts with paid supply costs. The [finance guide](docs/user-guide/finances.md) explains which amounts count in each period.
+Use [Transactions](http://localhost:3017/admin/transactions) to record payments against orders, log upfront supply purchases and compare receipts with expenses. The [transactions guide](docs/user-guide/transactions.md) explains which amounts count in each period.
 
 Open [Reports](http://localhost:3017/admin/reports) for cash flow, period comparisons, product demand, production queues and CSV exports. See the [reports guide](docs/user-guide/reports.md).
 

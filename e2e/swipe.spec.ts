@@ -98,6 +98,7 @@ test("swipe returns through customer and order details to the filtered board at 
     await db.$disconnect();
   }
   await page.goto("/admin/orders");
+  await page.getByRole("button", { name: "Show search" }).click();
   const search = page.getByLabel("Search orders");
   await search.fill("Print number");
   await page.getByLabel("Sort Kanban").selectOption("manual");

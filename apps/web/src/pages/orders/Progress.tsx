@@ -10,7 +10,14 @@ import {
   Scissors,
   Truck,
 } from "lucide-react";
-import { handover, statusLabel, vinyl, type Order } from "@naptime/shared";
+import {
+  handover,
+  money,
+  stageLabel,
+  statusLabel,
+  vinyl,
+  type Order,
+} from "@naptime/shared";
 import { send, today, useAction } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Field, Modal, ErrorState } from "../../components/ui/primitives";
@@ -152,7 +159,7 @@ export function StageMenu({ order: o }: { order: Order }) {
                             ? "Undo vinyl cutting, keep printed"
                             : (o.stage === "Cancelled"
                                 ? "Reopen in "
-                                : "Return to ") + back,
+                                : "Return to ") + stageLabel(back),
                       ] as const,
                     ]
                   : []),
@@ -242,6 +249,12 @@ export function HandoverStep({ order: o }: { order: Order }) {
   const pickup = o.fulfilment === "pickup";
   return (
     <div className="mt-3 grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+      {o.balanceCents > 0 && (
+        <p className="col-span-full text-sm text-amber-900">
+          {money(o.balanceCents)} owing. After {pickup ? "pickup" : "shipping"},
+          this order will stay in Orders under Awaiting payment.
+        </p>
+      )}
       <Field label={pickup ? "Pickup date" : "Shipping date"}>
         <Calendar value={date} required onPick={setDate} />
       </Field>

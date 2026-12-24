@@ -10,8 +10,11 @@ const activeStage = (stage: string) =>
   stage !== handover && stage !== "Cancelled";
 export const stageChoice = (stage: string) =>
   [stage, stageLabel(stage)] as const;
-export const listStages = workStages.filter((stage) => stage !== handover);
 export const boardStages = workStages.filter(activeStage);
+export const productionChoices = [
+  ...boardStages.map(stageChoice),
+  [handover, "Awaiting payment"] as const,
+];
 export function byDueDate(a: OrderSummary, b: OrderSummary) {
   return (
     sortOrders(a, b, "dueDate", true) ||
@@ -68,3 +71,8 @@ export function sortOrders(
         });
   return ascending ? delta : -delta;
 }
+
+export const handoverMethods = [
+  ["pickup", "Picked up"],
+  ["postage", "Shipped"],
+] as const;

@@ -248,3 +248,75 @@ CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2
 CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/reports.spec.ts e2e/finances.spec.ts e2e/studio.spec.ts --max-failures=1 --output=test-results/postage-finance-final
 CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/orders.spec.ts e2e/completed.spec.ts --grep-invert 'one ready queue' --max-failures=1 --output=test-results/postage-orders-final
 ```
+
+## Order filters and Completed board · 20 December 2026
+
+The shared and web builds, shared, web, API and selected browser test type checks, targeted ESLint and Prettier, guardrails and Git diff checks passed. All 11 selected Vitest checks passed against the isolated test services. Order stage labels changed without altering the values used by the API.
+
+The focused Playwright runs covered 48 distinct checks on desktop Chromium, Pixel 7 Chromium and iPhone 13 WebKit with one worker and zero retries. They verified the quick buttons, search focus and dismissal, stage selection, scoped balances and print estimates, payment and handover filters, completion dates, mobile Kanban, desktop List, reports, enquiries and navigation. The Completed coverage ran again with fixed Brisbane dates and payment assertions. The browser and integration groups ran separately.
+
+```sh
+mise exec -- pnpm exec vitest run tests/contracts.test.ts tests/board.integration.test.ts tests/order-crm.integration.test.ts
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/board-dates.spec.ts e2e/completed.spec.ts --max-failures=1 --output=test-results/order-filters-base
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/orders.spec.ts --max-failures=1 --output=test-results/order-filters-orders
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/kanban.spec.ts e2e/swipe.spec.ts --max-failures=1 --output=test-results/order-filters-gesture
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/completed.spec.ts e2e/print-pipeline.spec.ts --max-failures=1 --output=test-results/filter-amounts
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/reports.spec.ts e2e/enquiries.spec.ts e2e/motion.spec.ts --max-failures=1 --output=test-results/filter-elsewhere
+```
+
+An early timing sequence was interrupted by process termination. Another surfaced a WebKit test race. The trace showed the manual sort URL before the first card changed from NP-00001 to NP-00007. The long-column test now verifies both ends of the manual order before centring the first card. The existing viewport, page scroll and saved order assertions remain in place. After a further interrupted run, a single temporary local job completed the following sequence. All ten consecutive rounds passed with 18 checks per round on the same three profiles, one worker and zero retries. Full CI and image validation remain on GitHub.
+
+```sh
+for round in {1..10}; do
+  CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/kanban.spec.ts e2e/swipe.spec.ts e2e/orders.spec.ts e2e/motion.spec.ts --grep 'Kanban keeps|dragging down|swipe returns|one ready queue|transitions follow' --max-failures=1 --output="test-results/filters-proof-$round" || exit 1
+done
+```
+
+## Reports, settled handovers and order photos · 24 December 2026
+
+The selected Vitest group passed 20 checks in eight files on the disposable database and private test storage. Cases include an unpaid handover, settlement outside the reporting period, signed corrections, sale and shipping costs, excluding approved drafts from product galleries, and moving photo versions together without changing the order’s approval or handover. A stale order, foreign item or photo, or duplicate group cannot partially update a batch.
+
+```sh
+mise exec -- pnpm exec vitest run tests/contracts.test.ts tests/production.integration.test.ts tests/order-crm.integration.test.ts tests/reports.integration.test.ts tests/finances.integration.test.ts tests/postage.integration.test.ts tests/board.integration.test.ts tests/photo-links.integration.test.ts
+```
+
+The default local WebKit installation could not load libavif.so.16. The project’s cached browser directory with that library supplied the desktop Chromium, Pixel 7 Chromium and iPhone 13 WebKit profiles. All browser groups used one worker and zero retries, separate from Vitest. The following order and navigation checks passed 24 cases.
+
+```sh
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/print-pipeline.spec.ts e2e/enquiries.spec.ts e2e/order-navigation.spec.ts e2e/orders.spec.ts e2e/board-dates.spec.ts --grep-invert 'Kanban keeps' --max-failures=2
+```
+
+The priority, long-column scrolling and unpaid pickup journeys passed ten consecutive rounds on the same board build, 90 checks total. The shell terminated after the seventh successful round. Rounds 8 through 10 continued without changes to the tested build or retries.
+
+```sh
+for round in {1..10}; do
+  CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/kanban.spec.ts e2e/orders.spec.ts --grep 'Kanban keeps|dragging down' --max-failures=1 --output="test-results/payments-proof-$round" || exit 1
+done
+```
+
+A larger combined browser session exhausted the server’s existing per-IP access quota after 31 passes. Its WebKit trace showed GET /api/access/me returning HTTP 429 before the postage page could load. The payment and photo journeys now use in-app navigation to switch records and lists, retaining targeted reloads. The focused groups run separately on fresh test servers. The limits, timeouts, browser profiles and retry settings are unchanged.
+
+All 15 finance, report and postage checks then passed. They exercise the cash ledger, daily subtotals, older activity search, postage corrections, date-scoped links, comparisons, chart and table selection, CSV and settling a historical pickup from Reports.
+
+```sh
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/reports.spec.ts e2e/finances.spec.ts e2e/postage.spec.ts --output=test-results/cash-and-operations --max-failures=1
+```
+
+The separate settlement and product group passed all 21 checks. It covered the unpaid and settled screens, reversal and re-payment, choice of target for each new photo, batch assignment, re-filing an old shared photo from its gallery, existing approval, and exclusion of designs from Products.
+
+```sh
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/photo-links.spec.ts e2e/completed.spec.ts e2e/production.spec.ts e2e/studio.spec.ts e2e/library.spec.ts --output=test-results/settlement-and-gallery --max-failures=1
+```
+
+Shared, API and web builds, focused TypeScript checks including the selected tests, ESLint, Prettier, guardrails and Git diff checks passed. A separate local sample database and storage bucket supplied 198 synthetic orders and 87 purchases including postage. Preview checks covered 320, 390, 768, 1024, 1280 and 1440 pixel widths, the payment form and the link from a shared product photo to its order. Full CI and image gates remain on GitHub.
+
+### Upfront purchases and Transactions · 24 December 2026
+
+All 10 selected contract and API checks passed. They covered purchases with missing payment dates, cancellation, postage and reversals in a later reporting period. All 21 desktop Chromium, mobile Chromium and WebKit checks passed without retries. These included opening a saved Finances link with its filters, adding and reinstating a purchase, comparing cash totals with the CSV and settling a handed-over order.
+
+```sh
+mise exec -- pnpm exec vitest run tests/finances.integration.test.ts tests/postage.integration.test.ts tests/reports.integration.test.ts tests/contracts.test.ts
+CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 --reporter=list e2e/reports.spec.ts e2e/finances.spec.ts e2e/postage.spec.ts e2e/completed.spec.ts --output=test-results/cash-and-operations --max-failures=1
+```
+
+Both reports and Transactions fit the same six preview widths. Two sample purchases without payment dates added $118.50 to expenses on their order dates. Customer balances remained $506. Shared, API and web builds, focused type checks, lint, formatting, guardrails and Git diff checks passed.

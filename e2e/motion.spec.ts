@@ -30,6 +30,7 @@ test("transitions follow screen changes, respect reduced motion and leave filter
   const card = page.getByRole("link", { name: /Casey Lee/ });
   await expect(card).toBeVisible();
   await expect(screen).toHaveCSS("animation-name", "studio-arrive");
+  await page.getByRole("button", { name: "Show search" }).click();
   const search = page.getByPlaceholder(/Search orders/);
   await search.fill("Casey");
   await page.getByLabel("Sort Kanban").selectOption("manual");

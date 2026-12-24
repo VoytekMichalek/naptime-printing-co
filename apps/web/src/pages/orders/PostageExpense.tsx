@@ -65,8 +65,8 @@ function ExpenseDialog({ order, close }: { order: Order; close: () => void }) {
         removing && saved
           ? "This will remove " +
             money(saved.totalCents) +
-            " from your expenses in Finances and Reports."
-          : "Record what you paid to send this order. It counts as an expense in Finances and leaves the customer’s balance unchanged."
+            " from your expenses in Transactions and Reports."
+          : "Record what you paid to send this order. It counts as an expense in Transactions and leaves the customer’s balance unchanged."
       }
       onOpenChange={(v) => {
         if (!v && !save.isPending) close();

@@ -8,7 +8,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-it("reconciles signed payments, refunds, corrections and actual supply payment dates", async () => {
+it("reconciles signed payments, refunds, reversals and upfront purchases", async () => {
   const { cookie } = await staff("member");
   const c = client(cookie);
   const path = "/admin/finances";
@@ -70,6 +70,7 @@ it("reconciles signed payments, refunds, corrections and actual supply payment d
   ]);
   expect(first.status).toBe(201);
   expect(retry.body.id).toBe(first.body.id);
+  expect(first.body).toMatchObject({ status: "Paid", paidOn: input.orderedOn });
   expect((await c.post(supplies, { ...input, totalCents: 4200 })).status).toBe(
     409,
   );
@@ -77,10 +78,11 @@ it("reconciles signed payments, refunds, corrections and actual supply payment d
     cashSummary((await c.get(path)).body, { from, to });
   expect(await totals()).toMatchObject({
     received: 8950,
-    spent: 0,
-    committed: 3015,
-    profit: 8950,
+    spent: 3015,
+    profit: 5935,
   });
+  expect((await totals("2026-11-28", "2026-11-28")).spent).toBe(3015);
+  expect((await totals("2026-11-29", "2026-11-29")).spent).toBe(0);
   const paid = { ...input, version: 1, status: "Paid", paidOn: "2026-12-01" };
   const url = supplies + "/" + first.body.id;
   expect((await c.put(url, { ...paid, paidOn: "2026-11-27" })).status).toBe(
@@ -91,13 +93,11 @@ it("reconciles signed payments, refunds, corrections and actual supply payment d
   expect(await totals("2026-11-01", "2026-11-30")).toMatchObject({
     received: 8950,
     spent: 0,
-    committed: 0,
     profit: 8950,
   });
   expect(await totals("2026-12-01", "2026-12-31")).toMatchObject({
     received: 0,
     spent: 3015,
-    committed: 0,
     profit: -3015,
   });
   expect(await totals()).toMatchObject({
@@ -111,7 +111,6 @@ it("reconciles signed payments, refunds, corrections and actual supply payment d
   expect(await totals()).toMatchObject({
     received: 8950,
     spent: 0,
-    committed: 0,
     profit: 8950,
   });
 });

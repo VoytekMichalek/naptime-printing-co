@@ -2,7 +2,13 @@ import { Progress, StageMenu } from "./Progress";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { handover, type Order } from "@naptime/shared";
+import {
+  awaitingPayment,
+  handover,
+  isCompleted,
+  money,
+  type Order,
+} from "@naptime/shared";
 import { api, today } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import {
@@ -16,13 +22,18 @@ import { dateLabel, timestamp, activityDetail } from "../../lib/dates";
 import { OrderStage } from "./OrderRow";
 import { OrderForm } from "./OrderForm";
 import { Payments } from "./Payments";
+import { OrganisePhotos } from "./PhotoLinks";
 import { OrderFiles } from "./OrderFiles";
 import { OrderOverview } from "./OrderOverview";
 export function OrderDetail() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const [tab, setTab] = useState(
-      params.get("tab") === "payments" ? "Payments" : "Overview",
+      params.get("tab") === "payments"
+        ? "Payments"
+        : params.get("tab") === "files"
+          ? "Files"
+          : "Overview",
     ),
     [editing, setEditing] = useState(false);
   const q = useQuery({
@@ -53,7 +64,7 @@ export function OrderDetail() {
         }
       >
         <div className="flex flex-wrap items-center gap-3">
-          {o.stage === handover && params.get("view") === "completed" && (
+          {isCompleted(o) && (
             <Button asChild variant="outline">
               <Link to="/completed">Completed</Link>
             </Button>
@@ -77,6 +88,20 @@ export function OrderDetail() {
         <OrderForm key={o.version} order={o} done={() => setEditing(false)} />
       ) : (
         <>
+          {awaitingPayment(o) && (
+            <div
+              role="status"
+              className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-950"
+            >
+              <span>
+                <strong>{money(o.balanceCents)} owing.</strong> This order moves
+                to Completed when paid in full.
+              </span>
+              <Button variant="outline" onClick={() => jump("order-payments")}>
+                Go to payment
+              </Button>
+            </div>
+          )}
           {o.dueDate &&
             o.dueDate < today() &&
             ![handover, "Cancelled"].includes(o.stage) && (
@@ -88,26 +113,31 @@ export function OrderDetail() {
               </p>
             )}
           <Progress order={o} onJump={jump} />
-          <nav
-            className="order-sections mb-5 flex justify-between gap-1 rounded-2xl border border-[#e8e2f1] bg-white p-1 sm:w-fit sm:justify-start"
-            aria-label="Order sections"
-          >
-            {["Overview", "Files", "Payments", "History"].map((t) => (
-              <button
-                key={t}
-                aria-current={tab === t ? "page" : undefined}
-                onClick={() => setTab(t)}
-                className={
-                  "flex-1 sm:flex-none rounded-xl px-1 sm:px-4 py-3 text-xs min-[390px]:text-[13px] sm:text-sm font-semibold " +
-                  (tab === t
-                    ? "bg-[#eee7fd] text-[#6647a5]"
-                    : "text-[#70687e] hover:bg-[#f8f6fc]")
-                }
-              >
-                {t}
-              </button>
-            ))}
-          </nav>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+            <nav
+              className="order-sections w-full flex justify-between gap-1 rounded-2xl border border-[#e8e2f1] bg-white p-1 sm:w-fit sm:justify-start"
+              aria-label="Order sections"
+            >
+              {["Overview", "Files", "Payments", "History"].map((t) => (
+                <button
+                  key={t}
+                  aria-current={tab === t ? "page" : undefined}
+                  onClick={() => setTab(t)}
+                  className={
+                    "flex-1 sm:flex-none rounded-xl px-1 sm:px-4 py-3 text-xs min-[390px]:text-[13px] sm:text-sm font-semibold " +
+                    (tab === t
+                      ? "bg-[#eee7fd] text-[#6647a5]"
+                      : "text-[#70687e] hover:bg-[#f8f6fc]")
+                  }
+                >
+                  {t}
+                </button>
+              ))}
+            </nav>
+            {(tab === "Overview" || tab === "Files") && (
+              <OrganisePhotos order={o} />
+            )}
+          </div>
           {tab === "Overview" && <OrderOverview key={o.id} order={o} />}
           {tab === "Files" && <OrderFiles order={o} />}{" "}
           {tab === "Payments" && <Payments order={o} />}{" "}

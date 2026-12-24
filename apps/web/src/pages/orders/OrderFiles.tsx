@@ -1,3 +1,4 @@
+import { itemChoices } from "./PhotoLinks";
 import { FolderOpen } from "lucide-react";
 import { SectionTitle } from "../../components/ui/primitives";
 import { Picker } from "../../components/ui/Picker";
@@ -16,8 +17,10 @@ const categories = [
 ] as const;
 export function OrderFiles({ order: o }: { order: Order }) {
   const [category, setCategory] = useState("reference"),
-    [item, setItem] = useState(""),
+    [target, setTarget] = useState(""),
     [previous, setPrevious] = useState("");
+  const item =
+    target || (o.items.length === 1 || category === "print" ? "order" : "");
   const download = useAction(async (a: Asset) => {
     const result = await api<{ url: string }>(
       "/admin/files/" + a.id + "/download",
@@ -25,16 +28,19 @@ export function OrderFiles({ order: o }: { order: Order }) {
     location.assign(result.url);
   });
   const candidates = o.assets
-    .filter((a) => a.category === category && (a.orderItemId ?? "") === item)
+    .filter(
+      (a) => a.category === category && (a.orderItemId ?? "order") === item,
+    )
     .filter(
       (a) =>
         !o.assets.some((x) => x.groupId === a.groupId && x.version > a.version),
     );
+  const previousId = candidates.some((a) => a.id === previous) ? previous : "";
   const params = new URLSearchParams({
     version: String(o.version),
     category,
-    ...(item ? { itemId: item } : {}),
-    ...(previous ? { previousId: previous } : {}),
+    ...(item !== "order" ? { itemId: item } : {}),
+    ...(previousId ? { previousId } : {}),
   });
   return (
     <Panel>
@@ -62,19 +68,18 @@ export function OrderFiles({ order: o }: { order: Order }) {
         <Field label="Belongs to">
           <Picker
             value={item}
+            placeholder="Choose an item…"
             onPick={(v) => {
-              setItem(v);
+              setTarget(v);
               setPrevious("");
             }}
-            choices={[
-              ["", "Whole order"],
-              ...o.items.map((i) => [i.id, i.description] as const),
-            ]}
+            choices={itemChoices(o)}
           />
         </Field>
         <Field label="Version">
           <Picker
-            value={previous}
+            disabled={!item}
+            value={previousId}
             onPick={setPrevious}
             choices={[
               ["", "A new file"],
@@ -85,17 +90,23 @@ export function OrderFiles({ order: o }: { order: Order }) {
           />
         </Field>
       </div>
-      <Upload
-        key={o.version}
-        label="Add an order file"
-        url={"/orders/" + o.id + "/files?" + params}
-        accept={
-          category === "print"
-            ? ".3mf,.stl,image/jpeg,image/png,image/webp"
-            : "image/jpeg,image/png,image/webp"
-        }
-        done={() => setPrevious("")}
-      />
+      {!item ? (
+        <p className="rounded-xl bg-[#f5f1fc] p-4 text-sm text-[#66527f]">
+          Choose an item or Whole order under Belongs to before adding a photo.
+        </p>
+      ) : (
+        <Upload
+          key={o.version}
+          label="Add an order file"
+          url={"/orders/" + o.id + "/files?" + params}
+          accept={
+            category === "print"
+              ? ".3mf,.stl,image/jpeg,image/png,image/webp"
+              : "image/jpeg,image/png,image/webp"
+          }
+          done={() => setPrevious("")}
+        />
+      )}
       {category === "draft" && o.approvedAssetId && (
         <p className="mt-3 text-sm text-amber-800">
           Adding a draft clears the current approval. Record approval of the new

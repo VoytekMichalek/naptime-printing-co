@@ -75,7 +75,7 @@ it("can cut first and undo either job without skipping printing or counting item
   });
 });
 
-it("approves a whole batch atomically, files photos by product and preserves history on deletion", async () => {
+it("keeps batch approvals on their order and out of product galleries and covers", async () => {
   const { cookie } = await staff("member");
   const c = client(cookie);
   const customerId = (await c.post("/admin/customers", { name: "Designs" }))
@@ -121,14 +121,37 @@ it("approves a whole batch atomically, files photos by product and preserves his
   const first = (await c.get(path)).body;
   expect(first.assets).toHaveLength(2);
   expect(first.additionalApprovedAssetIds).toHaveLength(1);
-  const gallery = async (id: string) =>
-    (await c.get(library + "/" + id)).body.photos;
-  expect(await gallery(a)).toMatchObject([
-    { kind: "Approved", originalName: "first.jpg" },
-  ]);
-  expect(await gallery(b)).toMatchObject([
-    { kind: "Approved", originalName: "second.jpg" },
-  ]);
+  expect(first.assets).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        category: "draft",
+        originalName: "first.jpg",
+        orderItemId: order.items[0].id,
+      }),
+      expect.objectContaining({
+        category: "draft",
+        originalName: "second.jpg",
+        orderItemId: second,
+      }),
+    ]),
+  );
+  const checkGalleries = async () => {
+    for (const id of [a, b]) {
+      const detail = await c.get(library + "/" + id).expect(200);
+      expect(detail.body).toMatchObject({
+        photos: [],
+        coverId: null,
+        orderCount: 1,
+      });
+      expect(detail.text).not.toMatch(/first\.jpg|second\.jpg/);
+    }
+    const list = (await c.get(library)).body;
+    for (const id of [a, b])
+      expect(list).toContainEqual(
+        expect.objectContaining({ id, coverId: null }),
+      );
+  };
+  await checkGalleries();
   await batch(1, second).expect(409);
   await batch(2, customerId).expect(400);
   await batch(2, second, "replace", Buffer.from("bad image")).expect(400);
@@ -138,8 +161,8 @@ it("approves a whole batch atomically, files photos by product and preserves his
     additionalApprovedAssetIds: first.additionalApprovedAssetIds,
   });
   await batch(2, "order", "append").expect(201);
-  expect(await gallery(a)).toHaveLength(3);
-  expect(await gallery(b)).toHaveLength(2);
+  await checkGalleries();
+  expect((await c.get(path)).body.additionalApprovedAssetIds).toHaveLength(3);
   await c.post(path + "/stage", { version: 3, stage: "Vinyl cut" }).expect(200);
   const current = (await c.get(path)).body;
   const approval = {
@@ -165,7 +188,8 @@ it("approves a whole batch atomically, files photos by product and preserves his
     .body;
   expect(edited.items[1].printed).toBe(true);
   await batch(7, second).expect(201);
-  expect(await gallery(a)).toHaveLength(1);
+  await checkGalleries();
+  expect((await c.get(path)).body.additionalApprovedAssetIds).toHaveLength(1);
   expect((await c.get(path)).body).toMatchObject({
     vinylCut: false,
     items: [{ printed: false }, { printed: false }],

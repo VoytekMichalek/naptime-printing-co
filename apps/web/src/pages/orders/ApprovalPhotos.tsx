@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
-import { Check, X, ZoomIn } from "lucide-react";
+import { useState } from "react";
+import { Check, X } from "lucide-react";
+import { Preview } from "./PhotoPreview";
+import { BatchChoice, itemChoices } from "./PhotoLinks";
 import type { Order } from "@naptime/shared";
 import { today } from "../../lib/api";
 import { Calendar } from "../../components/ui/Calendar";
@@ -11,56 +13,6 @@ import {
   Input,
   Modal,
 } from "../../components/ui/primitives";
-
-function Preview({ file, compact }: { file: File; compact: boolean }) {
-  const [expanded, setExpanded] = useState(false);
-  const [src, setSrc] = useState("");
-  useEffect(() => {
-    const url = URL.createObjectURL(file);
-    setSrc(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-  if (!src) return null;
-  if (!compact)
-    return (
-      <img
-        src={src}
-        alt={file.name}
-        className="h-[min(24dvh,220px)] w-full rounded-xl bg-[#f6f3fc] object-contain"
-      />
-    );
-  return (
-    <>
-      <button
-        type="button"
-        aria-label={"Preview " + file.name}
-        className="relative row-span-2 w-full self-center overflow-hidden rounded-xl bg-[#f6f3fc]"
-        onClick={() => setExpanded(true)}
-      >
-        <img
-          src={src}
-          alt={file.name}
-          className="aspect-square size-full object-contain"
-        />
-        <span className="absolute bottom-0 right-0 rounded-tl-lg bg-[#392a54]/80 p-1 text-white">
-          <ZoomIn size={15} />
-        </span>
-      </button>
-      <Modal
-        title="Design preview"
-        description={file.name}
-        open={expanded}
-        onOpenChange={setExpanded}
-      >
-        <img
-          src={src}
-          alt={file.name}
-          className="max-h-[66dvh] w-full rounded-xl object-contain"
-        />
-      </Modal>
-    </>
-  );
-}
 
 export function ApprovalPhotos({
   order,
@@ -83,8 +35,13 @@ export function ApprovalPhotos({
   const [date, setDate] = useState((append && order.approvedAt) || today());
   const [note, setNote] = useState(append ? order.approvalNote : "");
   const [photos, setPhotos] = useState(() =>
-    files.map((file, index) => ({ file, index, item: "order" })),
+    files.map((file, index) => ({
+      file,
+      index,
+      item: order.items.length > 1 ? "" : "order",
+    })),
   );
+  const needsItem = photos.some((p) => !p.item);
   const tooLarge = photos.find((p) => p.file.size > 20 * 1024 * 1024);
   const limit = photos.length > 10;
   return (
@@ -115,6 +72,7 @@ export function ApprovalPhotos({
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
+          if (needsItem || pending) return;
           const body = new FormData();
           body.append("mode", append ? "append" : "replace");
           body.append("confirmed", "yes");
@@ -127,6 +85,12 @@ export function ApprovalPhotos({
           save(body);
         }}
       >
+        <BatchChoice
+          order={order}
+          selections={photos.map((p) => p.item)}
+          pending={pending}
+          assign={(item) => setPhotos(photos.map((p) => ({ ...p, item })))}
+        />
         <div className="grid gap-3 [overflow-wrap:anywhere]">
           {photos.map(({ file, index, item }, i) => (
             <div
@@ -160,14 +124,9 @@ export function ApprovalPhotos({
                 <Field label={"Photo " + (i + 1) + " for"}>
                   <Picker
                     value={item}
+                    placeholder="Choose an item…"
                     disabled={pending}
-                    choices={[
-                      ["order", "Whole order"],
-                      ...order.items.map(
-                        (line, j) =>
-                          [line.id, j + 1 + " · " + line.description] as const,
-                      ),
-                    ]}
+                    choices={itemChoices(order)}
                     onPick={(value) =>
                       setPhotos(
                         photos.map((p) =>
@@ -203,7 +162,10 @@ export function ApprovalPhotos({
           </p>
         )}
         {error && <ErrorState error={error} />}
-        <Button className="w-full" disabled={pending || !!tooLarge || limit}>
+        <Button
+          className="w-full"
+          disabled={pending || needsItem || !!tooLarge || limit}
+        >
           <Check size={18} />
           {pending
             ? "Saving…"

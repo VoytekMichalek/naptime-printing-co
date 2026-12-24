@@ -202,7 +202,7 @@ export type LibraryPhoto = {
   id: string;
   originalName: string;
   createdAt: string;
-  kind: "Product" | "Approved" | "Printed";
+  kind: "Product" | "Printed";
   orderId?: string;
   reference?: string;
   shared?: boolean;
@@ -215,6 +215,7 @@ export type ProductHistory = LibraryProduct & {
     customer: string;
     createdAt: string;
     stage: string;
+    balanceCents: number;
     needsVinyl: boolean;
     vinylCut: boolean;
     fulfilment: string;

@@ -1,6 +1,7 @@
 import type { Period, Supply } from "./finances.js";
 import type { Order, Payment } from "./types.js";
 import { handover } from "./schemas.js";
+import { isCompleted } from "./board.js";
 
 export type ReportOrder = Pick<
   Order,
@@ -9,6 +10,7 @@ export type ReportOrder = Pick<
   | "reference"
   | "stage"
   | "dueDate"
+  | "fulfilment"
   | "fulfilmentDate"
   | "totalCents"
   | "balanceCents"
@@ -40,12 +42,17 @@ export type ReportData = { orders: ReportOrder[]; supplies: ReportSupply[] };
 const day = 86_400_000;
 const days = (from: string, to: string) =>
   (Date.parse(to) - Date.parse(from)) / day;
+export const handoverDays = (order: ReportOrder) =>
+  order.fulfilmentDate && order.fulfilmentDate >= order.opened
+    ? days(order.opened, order.fulfilmentDate)
+    : null;
 export const offsetDate = (date: string, n: number) =>
   new Date(Date.parse(date) + n * day).toISOString().slice(0, 10);
 
 export const ranges = [
   "This month",
   "Last month",
+  "Last 7 days",
   "Last 30 days",
   "Last 90 days",
   "Last 6 months",
@@ -75,6 +82,8 @@ export function reportPeriod(
         from: monthStart(today, -1),
         to: offsetDate(monthStart(today, 0), -1),
       };
+    case "Last 7 days":
+      return { from: offsetDate(today, -6), to: today };
     case "Last 30 days":
       return { from: offsetDate(today, -29), to: today };
     case "Last 90 days":
@@ -146,30 +155,44 @@ export function confirmed(order: ReportOrder) {
 export const sum = <T>(rows: T[], amount: (row: T) => number) =>
   rows.reduce((total, row) => total + amount(row), 0);
 
+// A reversal has the opposite sign to its original entry. Keep its own ledger date.
+export function receiptGroup(entry: Pick<Payment, "kind" | "amountCents">) {
+  if (entry.kind === "reversal")
+    return entry.amountCents > 0 ? "refund" : "payment";
+  return entry.kind;
+}
+
 export function summarise(data: ReportData, period: Period) {
   const within = (date: string) => date >= period.from && date <= period.to;
   const placed: ReportOrder[] = [];
+  const handedOver: ReportOrder[] = [];
   const completed: ReportOrder[] = [];
   const timed: number[] = [];
+  const entries: {
+    order: ReportOrder;
+    entry: ReportOrder["payments"][number];
+  }[] = [];
   let onTime = 0,
     due = 0,
     payments = 0,
-    refunds = 0,
-    corrections = 0;
+    refunds = 0;
   for (const order of data.orders) {
     // Cash stays in the ledger even if the order has since been cancelled.
     for (const entry of order.payments) {
       if (!within(entry.date)) continue;
-      if (entry.kind === "refund") refunds += entry.amountCents;
-      else if (entry.kind === "reversal") corrections += entry.amountCents;
+      entries.push({ order, entry });
+      if (receiptGroup(entry) === "refund") refunds += entry.amountCents;
       else payments += entry.amountCents;
     }
     if (!confirmed(order)) continue;
     if (within(order.opened)) placed.push(order);
     const end = order.fulfilmentDate;
     if (order.stage !== handover || !end || !within(end)) continue;
-    completed.push(order);
-    if (end >= order.opened) timed.push(days(order.opened, end));
+    // Delivery performance tracks the physical handover even when money is still owed.
+    handedOver.push(order);
+    if (isCompleted(order)) completed.push(order);
+    const elapsed = handoverDays(order);
+    if (elapsed !== null) timed.push(elapsed);
     if (order.dueDate) {
       due++;
       if (end <= order.dueDate) onTime++;
@@ -179,19 +202,22 @@ export function summarise(data: ReportData, period: Period) {
     (s) => s.status === "Paid" && s.paidOn && within(s.paidOn),
   );
   const spent = sum(paid, (s) => s.totalCents);
-  const received = payments + refunds + corrections;
+  const postage = sum(paid, (s) => (s.postageOrderId ? s.totalCents : 0));
+  const received = payments + refunds;
   const booked = sum(placed, (o) => o.totalCents);
   const units = sum(placed, (o) => sum(o.items, (i) => i.quantity));
   return {
     ...period,
+    entries,
     payments,
     refunds,
-    corrections,
     received,
     spent,
+    postage,
     net: received - spent,
     paid,
     placed,
+    handedOver,
     completed,
     booked,
     units,

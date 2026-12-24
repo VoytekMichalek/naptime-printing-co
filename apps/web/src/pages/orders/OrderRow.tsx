@@ -2,6 +2,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { ChevronRight, Image, MessageSquareText, Package } from "lucide-react";
 import {
   awaitingVinyl,
+  awaitingPayment,
+  isCompleted,
   handover,
   money,
   readyForHandover,
@@ -19,6 +21,9 @@ const tags: Record<string, string> = {
   [awaitingVinyl]: "bg-[#fff0ca] text-[#895817]",
   [readyForHandover]: "bg-[#d8f5f5] text-[#126466]",
   [handover]: "bg-[#dff6eb] text-[#157352]",
+  "Awaiting payment": "bg-[#fff0d6] text-[#915716]",
+  pickup: "bg-[#e1eefc] text-[#2d6197]",
+  postage: "bg-[#d8f5f5] text-[#126466]",
   Cancelled: "bg-[#ececf2] text-[#665f70]",
 };
 export function Stage({
@@ -43,11 +48,11 @@ export function Stage({
 export function OrderStage({
   order,
 }: {
-  order: Parameters<typeof workStage>[0] & { vinylCut: boolean };
+  order: Parameters<typeof statusLabel>[0] & { vinylCut: boolean };
 }) {
   return (
     <Stage
-      stage={workStage(order)}
+      stage={awaitingPayment(order) ? "Awaiting payment" : workStage(order)}
       label={
         order.vinylCut && order.stage === "Approved"
           ? "Cut · Print pending"
@@ -64,7 +69,7 @@ export function OrderRow({
   day: string;
 }) {
   const navigate = useNavigate();
-  const completed = o.stage === handover;
+  const completed = isCompleted(o);
   const path = "/orders/" + o.id + (completed ? "?view=completed" : "");
   const paymentColour =
     o.stage === "Enquiry"
@@ -164,6 +169,14 @@ export function OrderRow({
         <td className="due">
           <span className="mobile-label">Completed </span>
           {o.fulfilmentDate ? dateLabel(o.fulfilmentDate) : "Date unknown"}
+        </td>
+      ) : awaitingPayment(o) ? (
+        <td className="due">
+          {o.dueDate ? dateLabel(o.dueDate) : "No due date"}
+          <small>
+            {o.fulfilment === "pickup" ? "Picked up" : "Shipped"}
+            {o.fulfilmentDate && " " + dateLabel(o.fulfilmentDate)}
+          </small>
         </td>
       ) : (
         <td className="due">

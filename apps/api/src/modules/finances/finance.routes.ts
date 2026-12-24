@@ -1,6 +1,10 @@
 import { Router } from "express";
 import { z } from "zod";
-import { newSupplySchema, editSupplySchema } from "@naptime/shared";
+import {
+  newSupplySchema,
+  editSupplySchema,
+  upfrontPurchase,
+} from "@naptime/shared";
 import { prisma } from "../../lib/db.js";
 import { HttpError } from "../../lib/errors.js";
 import { orderReference } from "../orders/order.service.js";
@@ -41,7 +45,7 @@ financeRouter.get("/", async (_req, res) => {
     }),
   ]);
   res.json({
-    supplies,
+    supplies: supplies.map(upfrontPurchase),
     receipts: entries.map(({ order, ...entry }) => ({
       ...entry,
       customer: order.customer.name,
@@ -60,16 +64,17 @@ financeRouter.post("/supplies", async (req, res) => {
     });
     if (previous) {
       const { submissionId: _id, ...data } = input;
+      const purchase = upfrontPurchase(previous);
       if (
         Object.entries(data).some(
-          ([key, value]) => previous[key as keyof typeof data] !== value,
+          ([key, value]) => purchase[key as keyof typeof data] !== value,
         )
       )
         throw new HttpError(
           409,
-          "This entry was already saved with different details. Refresh Finances.",
+          "This entry was already saved with different details. Refresh Transactions.",
         );
-      return previous;
+      return purchase;
     }
     const saved = await tx.supplyOrder.create({ data: input, select });
     await tx.auditEvent.create({
@@ -94,7 +99,7 @@ financeRouter.put("/supplies/:id", async (req, res) => {
     if (updated.count !== 1)
       throw new HttpError(
         409,
-        "This supply order changed. Reload Finances before saving.",
+        "This purchase changed. Reload Transactions before saving.",
       );
     await tx.auditEvent.create({
       data: {

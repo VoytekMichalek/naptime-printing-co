@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
 import {
+  awaitingVinyl,
+  awaitingPayment,
+  isCompleted,
+  handover,
+  statusLabel,
+  workStage,
   totals,
   toCents,
   dateSchema,
@@ -45,4 +51,23 @@ describe("AUD and input contracts", () => {
       }).success,
     ).toBe(false);
   });
+});
+
+it("shows the next task while preserving stored production and board values", () => {
+  const order = { stage: "Approved", needsVinyl: true, balanceCents: 0 };
+  expect(workStage(order)).toBe("Approved");
+  expect(statusLabel(order)).toBe("Awaiting Printing");
+  const printed = { ...order, stage: "Printed" };
+  expect(workStage(printed)).toBe(awaitingVinyl);
+  expect(statusLabel(printed)).toBe("Awaiting Vinyl");
+  expect(statusLabel({ ...printed, needsVinyl: false })).toBe("Ready");
+  expect(isCompleted(printed)).toBe(false);
+  for (const balanceCents of [100, 1, 0, -1]) {
+    const delivered = { ...order, stage: handover, balanceCents };
+    expect(isCompleted(delivered)).toBe(balanceCents <= 0);
+    expect(awaitingPayment(delivered)).toBe(balanceCents > 0);
+    expect(statusLabel(delivered)).toBe(
+      balanceCents > 0 ? "Awaiting payment" : handover,
+    );
+  }
 });

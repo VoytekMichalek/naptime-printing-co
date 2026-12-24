@@ -26,6 +26,7 @@ export function Comparison({
         ["Average order", c.avgOrder, p.avgOrder, money],
         ["Items ordered", c.units, p.units],
         ["Completed", c.completed.length, p.completed.length],
+        ["Handed over", c.handedOver.length, p.handedOver.length],
         ["On time", c.rate, p.rate, (n) => n + "%"],
         [
           "Turnaround",
@@ -37,8 +38,9 @@ export function Comparison({
     : [
         ["Payments", c.payments, p.payments, money],
         ["Refunds", c.refunds, p.refunds, money],
-        ["Corrections", c.corrections, p.corrections, money],
         ["Money in", c.received, p.received, money],
+        ["Supplies", c.spent - c.postage, p.spent - p.postage, money],
+        ["Postage", c.postage, p.postage, money],
         ["Expenses", c.spent, p.spent, money],
         ["Net cash flow", c.net, p.net, money],
       ];
@@ -50,9 +52,10 @@ export function Comparison({
         onClick={() => setOpen(true)}
       >
         <ArrowLeftRight size={15} />
-        <span>{yearly ? "Last year" : "Previous period"}</span>
-        <span>{dateSpan(p)}</span>
-        <ChevronDown size={15} />
+        <span>Compared with {yearly ? "last year" : "previous period"}</span>
+        <span className="inline-flex items-center gap-1">
+          {dateSpan(p)} <ChevronDown size={15} />
+        </span>
       </button>
       <Modal
         title="Compare periods"

@@ -39,6 +39,8 @@ test("maker creates a multi-item order, approves a draft, records money and fulf
   ).toBeVisible();
   await page.getByRole("button", { name: "Files", exact: true }).click();
   await choose(page, "File category", "Draft designs");
+  await expect(page.getByLabel("Add an order file")).toHaveCount(0);
+  await choose(page, "Belongs to", "Whole order");
   await page.getByLabel("Add an order file").setInputFiles({
     name: "draft.png",
     mimeType: "image/png",

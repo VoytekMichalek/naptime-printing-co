@@ -52,6 +52,7 @@ test("product estimates track partial batches and single pieces across both view
   await expect(page.getByText("1h 15m print time each")).toBeVisible();
   await page.goto("/admin/orders");
   await expect(total).toContainText("6h 15m");
+  await page.getByRole("button", { name: "Show search" }).click();
   await page.getByLabel("Search orders").fill("absent");
   if (info.project.name === "desktop") {
     await button("List").click();
@@ -168,6 +169,14 @@ test("the selected orders determine the outstanding balance and print breakdown"
   await totals("$60.00", "3h");
   await week.click();
   await expect(board.getByRole("article")).toHaveCount(3);
+  await totals("$30.00", "1h 30m");
+  await card(/^Awaiting Printing$/).click();
+  await expect(week).toHaveAttribute("aria-pressed", "true");
+  await expect(board.getByRole("article")).toHaveCount(1);
+  await totals("$20.00", "1h");
+  await card(/^Ready$/).click();
+  await totals("$0.00", "0h");
+  await card(/^Ready$/).click();
   await totals("$30.00", "1h 30m");
   await printing.click();
   const breakdown = page.getByRole("dialog");

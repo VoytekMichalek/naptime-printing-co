@@ -135,6 +135,17 @@ export const approvedUploadSchema = z.strictObject({
   approvedAt: dateSchema,
   approvalNote: text(1000).default(""),
 });
+export const photoLinksSchema = z.strictObject({
+  version: z.number().int().positive(),
+  links: z
+    .array(
+      z.strictObject({
+        assetId: z.uuid(),
+        orderItemId: z.uuid().nullable(),
+      }),
+    )
+    .min(1),
+});
 export const orderNoteSchema = z.object({
   version: z.number().int().positive(),
   note: text(4000).min(1, "Write a note first."),

@@ -62,6 +62,7 @@ test("new customer, notes and two photos stay with an order after reopening", as
     await expect(page.getByLabel("2 notes")).toBeVisible();
     await expect(page.getByLabel("2 photos")).toBeVisible();
   }
+  await page.getByRole("button", { name: "Show search" }).click();
   await page.getByLabel("Search orders").fill("Missing");
   await expect(page.getByText("No matching orders")).toBeVisible();
   await page.getByLabel("Search orders").fill("Birthday");
@@ -101,7 +102,7 @@ test("new customer, notes and two photos stay with an order after reopening", as
   await page.getByRole("button", { name: "Mark picked up" }).click();
   await expect(tracker.locator('[data-state="done"]')).toHaveCount(4);
   await expect(
-    page.locator("header").getByText("Shipped / Picked Up", { exact: true }),
+    page.locator("header").getByText("Awaiting payment", { exact: true }),
   ).toBeVisible();
 });
 
@@ -167,6 +168,7 @@ test("Orders lists every line and sorts stages in both workflow directions", asy
     await expect(design.getByRole("listitem")).toHaveText(
       lines.map((name, i) => i + 1 + "× " + name),
     );
+    await page.getByRole("button", { name: "Show search" }).click();
     await page.getByLabel("Search orders").fill("Matching bag tag");
     await expect(board.getByRole("article")).toHaveCount(1);
     await expect(design.getByRole("listitem")).toHaveCount(3);
@@ -202,10 +204,11 @@ test("Orders lists every line and sorts stages in both workflow directions", asy
   const order = [
     "Enquiry",
     "Design",
-    "Approved",
+    "Awaiting Printing",
     "Cut · Print pending",
-    "Awaiting vinyl cutting",
+    "Awaiting Vinyl",
     "Ready",
+    "Awaiting payment",
     "Cancelled",
   ];
   const displayed = table.locator("tbody .stage");
@@ -221,6 +224,8 @@ test("Orders lists every line and sorts stages in both workflow directions", asy
   });
   await sort(false);
   await expect(displayed).toHaveText([...order].reverse());
+  if (info.project.name === "desktop")
+    await page.getByRole("button", { name: "Show search" }).click();
   await page.getByLabel("Search orders").fill("Matching bag tag");
   await expect(displayed).toHaveText(["Design"]);
   await expect(items).toHaveCount(3);
@@ -232,7 +237,7 @@ test("one ready queue covers pickup and postage while vinyl work stays separate"
   await session(page);
   const db = database();
   const ready = "Ready";
-  const waiting = "Awaiting vinyl cutting";
+  const waiting = "Awaiting Vinyl";
   try {
     for (const [name, fulfilment, needsVinyl, cut] of [
       ["Jordan Hill", "pickup", true, true],
@@ -310,7 +315,7 @@ test("one ready queue covers pickup and postage while vinyl work stays separate"
   ).toBeVisible();
 });
 
-test("Kanban keeps active stages in place and moves pickups to Completed", async ({
+test("Kanban keeps unpaid pickups in Orders until settled", async ({
   page,
 }, info) => {
   await session(page);
@@ -368,7 +373,7 @@ test("Kanban keeps active stages in place and moves pickups to Completed", async
   );
   await page.getByLabel("Production status").click();
   await expect(
-    page.getByRole("menuitemradio", { name: "Approved" }),
+    page.getByRole("menuitemradio", { name: "Awaiting Printing" }),
   ).toBeVisible();
   for (const name of ["Shipped / Picked Up", "Cancelled"])
     await expect(page.getByRole("menuitemradio", { name })).toHaveCount(0);
@@ -396,9 +401,27 @@ test("Kanban keeps active stages in place and moves pickups to Completed", async
   }
   await board.getByRole("button", { name: /Move NP-/ }).click();
   await choose(page, "Stage", "Shipped / Picked Up");
+  await expect(page.getByRole("dialog")).toContainText("Awaiting payment");
   await page.getByRole("button", { name: "Confirm move" }).click();
   await expect(board.getByRole("article")).toHaveCount(0);
   await expect(board.getByRole("region")).toHaveCount(5);
+  const waiting = page.getByRole("region", { name: "Awaiting payment" });
+  await expect(waiting).toContainText("Ready sign");
+  await expect(waiting).toContainText("Picked up");
+  await expect(outstanding).toContainText("$5.00");
+  await choose(page, "Production status", "Awaiting payment");
+  await expect(waiting.getByRole("article")).toHaveCount(1);
+  await waiting.getByRole("link").click();
+  await page.getByRole("button", { name: "Record payment" }).click();
+  await page.getByRole("button", { name: "Use balance $5.00" }).click();
+  await page.getByRole("button", { name: "Save payment" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Orders", exact: true })
+    .click();
+  await expect(board).toBeVisible();
+  await expect(waiting).toHaveCount(0);
   if (info.project.name === "desktop") {
     await orderList.click();
     await expect(list).toContainText("Cancelled sign");
@@ -413,7 +436,7 @@ test("Kanban keeps active stages in place and moves pickups to Completed", async
   if (await menu.isVisible()) await menu.click();
   await page.getByRole("link", { name: "Completed", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/completed$/);
-  const completed = page.getByRole("table", { name: "Completed orders" });
+  const completed = page.getByRole("region", { name: "Completed orders" });
   await expect(completed).toContainText("Ready sign");
   await expect(completed).toContainText("Picked up");
   await expect(completed).toContainText("$5.00");

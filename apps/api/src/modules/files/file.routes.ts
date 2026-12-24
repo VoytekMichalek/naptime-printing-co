@@ -1,4 +1,5 @@
 import { approvedPhotos } from "./approved-photos.js";
+import { photoLinks } from "./photo-links.js";
 import { approvedStage, resetDesign } from "../orders/stages.js";
 import { Router } from "express";
 import type { Response } from "express";
@@ -28,6 +29,7 @@ const upload = multer({
 }).single("file");
 export const filesRouter = Router();
 filesRouter.use(approvedPhotos);
+filesRouter.use(photoLinks);
 filesRouter.post("/:parent/:id/files", upload, async (req, res) => {
   const file = req.file;
   if (!file) throw new HttpError(400, "Choose a file.");

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { totals, type ReportData } from "@naptime/shared";
+import { totals, upfrontPurchase, type ReportData } from "@naptime/shared";
 import { prisma } from "../../lib/db.js";
 import { orderReference } from "../orders/order.service.js";
 import { stageOf } from "../orders/stages.js";
@@ -24,12 +24,14 @@ reportRouter.get("/", async (_req, res) => {
           source: true,
           createdAt: true,
           dueDate: true,
+          fulfilment: true,
           fulfilmentDate: true,
           stage: true,
           approvedAssetId: true,
           postageCents: true,
           customer: { select: { name: true } },
           items: {
+            orderBy: { position: "asc" },
             select: {
               productId: true,
               product: { select: { name: true, printMinutes: true } },
@@ -76,6 +78,7 @@ reportRouter.get("/", async (_req, res) => {
         source: o.source,
         opened: brisbane.format(o.createdAt),
         dueDate: o.dueDate,
+        fulfilment: o.fulfilment === "postage" ? "postage" : "pickup",
         fulfilmentDate: o.fulfilmentDate,
         stage,
         printWork: printWork(stage, o.items),
@@ -92,8 +95,8 @@ reportRouter.get("/", async (_req, res) => {
       };
     }),
     supplies: supplies.map((s) => ({
-      ...s,
-      status: s.status === "Paid" ? "Paid" : "Ordered",
+      ...upfrontPurchase(s),
+      status: "Paid",
     })),
   };
   res.json(snapshot);

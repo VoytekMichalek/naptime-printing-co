@@ -19,10 +19,22 @@ export function dateLabel(value: string) {
 export function timestamp(value: string) {
   return dateLabel(value) + " · " + timeFormat.format(new Date(value));
 }
+export function entryLabel({
+  kind,
+  amountCents,
+}: {
+  kind: string;
+  amountCents: number;
+}) {
+  if (kind === "reversal")
+    return amountCents > 0 ? "Refund reversed" : "Payment reversed";
+  return kind === "refund" ? "Refund" : "Payment";
+}
 export function paymentNote(note: string) {
   return note.replace(
-    /^(Correction: reversal of entry dated )(\d{4}-\d{2}-\d{2})$/,
-    (_, prefix, date) => prefix + dateLabel(date),
+    /^Correction: reversal of entry dated (\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})$/,
+    (_, date: string) =>
+      "Reverses entry from " + (date.includes("/") ? date : dateLabel(date)),
   );
 }
 export function activityDetail({
@@ -41,7 +53,7 @@ export function activityDetail({
     );
   if (action === "Payment" && detail.startsWith("reversal:"))
     return detail.replace(
-      /Correction: reversal of entry dated \d{4}-\d{2}-\d{2}$/,
+      /Correction: reversal of entry dated .+$/,
       paymentNote,
     );
   return detail;

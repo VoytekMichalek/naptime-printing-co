@@ -1,15 +1,6 @@
 .orders {
   container-type: inline-size;
 }
-.order-filters {
-  display: grid;
-  align-items: center;
-  gap: 12px;
-  grid-template-columns:
-    minmax(260px, 1fr) minmax(132px, 0.42fr) minmax(143px, 0.38fr)
-    minmax(136px, 0.38fr);
-  padding: 20px;
-}
 .orders table {
   table-layout: fixed;
   font-size: 14px;
@@ -76,8 +67,7 @@
   overflow-wrap: anywhere;
 }
 .orders .mobile-label,
-.orders .control.mobile-sort,
-.orders .filter-toggle {
+.orders .control.mobile-sort {
   display: none;
 }
 @container (width < 1030px) {
@@ -96,14 +86,6 @@
   }
 }
 @container (width < 885px) {
-  .order-filters {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 9px;
-    padding: 16px;
-  }
-  .order-filters > div {
-    grid-column: 1/-1;
-  }
   .orders .control.mobile-sort {
     display: flex;
   }
@@ -170,16 +152,6 @@
   }
 }
 @container (width < 580px) {
-  .order-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 13px;
-    gap: 8px;
-  }
-  .order-filters .control {
-    font-size: 13px;
-    padding-inline: 9px;
-    gap: 3px;
-  }
   .orders tbody tr {
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.75fr) minmax(0, 1fr);
     grid-template-areas: "number number stage" "customer customer customer" "items items items" "due total balance";
@@ -211,14 +183,6 @@
 }
 
 @media (max-width: 360px) {
-  .order-filters {
-    padding: 10px;
-    gap: 6px;
-  }
-  .order-filters .picker {
-    font-size: 12px;
-    padding-inline: 7px;
-  }
   .orders tbody tr {
     padding: 12px;
   }
@@ -227,18 +191,6 @@
   }
 }
 
-@container (width < 580px) {
-  .orders .filter-toggle {
-    display: inline-flex;
-  }
-  .orders .order-filters[data-expanded="false"] > .control.picker {
-    display: none;
-  }
-  .orders .order-filters .control.picker span {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}
 @media (max-width: 370px) {
   .order-counts button {
     padding-inline: 9px;

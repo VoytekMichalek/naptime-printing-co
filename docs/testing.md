@@ -10,9 +10,11 @@ Select relevant files or test names, for example pnpm exec vitest run tests/work
 
 For the private CRM, build the shared, API and web workspaces, then run CRM_ONLY=1 mise exec -- pnpm exec playwright test e2e/orders.spec.ts e2e/studio.spec.ts e2e/access.spec.ts e2e/enquiries.spec.ts e2e/library.spec.ts e2e/finances.spec.ts e2e/reports.spec.ts. This serves the compiled app directly on localhost:3019 with public APIs disabled. The previous combined test harness remains available for the original catalogue journeys.
 
-Run mise exec -- pnpm exec vitest run tests/finances.integration.test.ts tests/reports.integration.test.ts separately to check refunds, corrections, payment dates, concurrent submissions, conflicts and cancellation against the isolated test database.
+Run mise exec -- pnpm exec vitest run tests/finances.integration.test.ts tests/reports.integration.test.ts separately to check refunds, payment and refund reversals, legacy order dates, payment dates, concurrent submissions, conflicts and cancellation against the isolated test database.
 
-The postage integration tests use the same isolated database. They check staff access, invalid amounts and dates, pickup restrictions, concurrent edits, the separate customer charge and reconciliation across Finances and Reports. The postage browser test covers entry after shipping, editing, navigating from Finances, removal and history.
+The report journeys check current payment and production lists alongside older date ranges, comparison periods, the chart and table, supplier and ledger links, CSV and empty states. A later settlement updates the completion count for the original pickup period and leaves the cash in the payment period. Transaction checks cover old Finances links, upfront purchases, cancellations and reinstatement, signed daily subtotals, searching across older activity, clearing search after a save and showing older dates.
+
+The postage integration tests use the same isolated database. They check staff access, invalid amounts and dates, pickup restrictions, concurrent edits, the separate customer charge and reconciliation across Transactions and Reports. The postage browser test covers entry after shipping, editing, navigating from Transactions, removal and history.
 
 ## Coverage ownership
 
@@ -30,11 +32,13 @@ The board dates journey checks due date order, creation time and order number ti
 
 The product library browser tests upload portrait and landscape photos to isolated storage. They check the preview dimensions, centring and fit on product cards, the square gallery preview and desktop hover behaviour.
 
+The photo-link integration test checks stale versions, ownership of assets and items, duplicate version groups, atomic changes and preservation of approval and handover. Browser checks cover per-photo and batch choices, deliberate Whole order sharing, changing links on completed jobs through the product gallery, and exclusion of approved drafts from product photos. Run `mise exec -- pnpm exec vitest run tests/photo-links.integration.test.ts tests/production.integration.test.ts` before `CRM_ONLY=1 mise exec -- pnpm exec playwright test --retries=0 e2e/photo-links.spec.ts e2e/production.spec.ts e2e/library.spec.ts e2e/studio.spec.ts`.
+
 The order navigation test checks the single sticky Orders link, progress and notes jumps, and direct return to Kanban. On long edit and creation forms it verifies that Save order is out of view at the top and fully visible at the end. The home-screen tests load the compiled manifest and icons while signed out, verify the Orders launch with and without a session, and exercise installation instructions and a simulated native prompt. Browser emulation cannot confirm placement of the icon by the phone operating system.
 
 The active board layout check covers widths from 320 to 1440 CSS pixels. It checks that the board fits without horizontal scrolling and all five stages share a row on desktop. The handover journey verifies that a cancellation filter cannot hide active work when switching views, pickups leave the Orders list and its totals, and cancellations remain in List.
 
-The order CRM integration test checks that handover dates appear in the summaries and clear on reversal. The Completed browser tests exercise shipping, returning to the ready queue, legacy records, date ordering, pagination and payment and fulfilment filters. Run the related journeys with `CRM_ONLY=1 mise exec -- pnpm exec playwright test e2e/completed.spec.ts e2e/orders.spec.ts e2e/kanban.spec.ts --retries=0`.
+The order CRM integration test checks that handover dates appear in the summaries and clear on reversal. The Completed browser tests exercise a partly paid shipment, automatic completion after settlement, reversal of payment, returning to the ready queue, legacy records, date ordering within each handover lane, desktop pagination and payment and fulfilment filters. The board date test covers the stage shortcuts, synchronisation with the production picker and expandable search. Run the related journeys with `CRM_ONLY=1 mise exec -- pnpm exec playwright test e2e/board-dates.spec.ts e2e/completed.spec.ts e2e/orders.spec.ts e2e/kanban.spec.ts --retries=0`.
 
 The integration group and browser group each serialize their shared global bootstrap fixture. They run in separate stages, never concurrently against the same database. This is deliberate isolation of the first-admin singleton and shared catalogue cache. No retry hides failures. The publishing timing journey requires ten consecutive passes. Test scripts poll observable readiness instead of arbitrary browser sleeps. A future increase in workers must isolate databases/buckets/global setup first.
 

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.0 — 24 December 2026
+
+### Reports and Transactions
+
+- Open Cash flow to see who owes you money, follow up on orders already handed over and record a payment. Open Operations to plan the next jobs and check print time left.
+- Compare periods, switch between a chart and a table, open the records behind a total or export a CSV.
+- Finances is now Transactions. Use Add purchase to record supplies paid upfront. Older purchases without a payment date now count as expenses on the order date. Reversals appear in the payment or refund totals and stay visible in the history.
+
+### Orders and Completed
+
+- Mark an order picked up or shipped when you hand it over. If the customer still owes you money, the order stays in Orders under Awaiting payment and moves to Completed automatically once settled.
+- Use Filters and sort to narrow down orders by payment, fulfilment or date. The Completed board groups past pickups and shipments.
+
+### Product photos
+
+- On a mixed order, choose the item for each photo or use Whole order for a shared picture. To sort older work, open the order in Orders or Completed and choose Organise photos. Earlier versions move with each photo.
+- Product galleries show finished work. Drafts, including approved designs, stay on the order.
+
 ## 0.4.0 — 20 December 2026
 
 ### Orders and postage

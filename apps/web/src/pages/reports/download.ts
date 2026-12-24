@@ -9,19 +9,21 @@ export function download(report: Report, operations: boolean) {
         "Order value AUD",
         "Items ordered",
         "Completed",
-        "On time",
-        "Completed with due date",
+        "Handovers on time",
+        "Handovers with due date",
         "On time %",
         "Average days to handover",
+        "Handed over",
       ]
     : [
         "Payments AUD",
         "Refunds AUD",
-        "Corrections AUD",
         "Money in AUD",
         "Expenses AUD",
         "Net cash flow AUD",
         "Running net AUD",
+        "Supplies AUD",
+        "Postage AUD",
       ];
   const lines = report.series.map((s) => [
     dateLabel(s.from),
@@ -36,15 +38,17 @@ export function download(report: Report, operations: boolean) {
           s.due,
           s.rate,
           s.turnaround,
+          s.handedOver.length,
         ]
       : [
           s.payments,
           s.refunds,
-          s.corrections,
           s.received,
           s.spent,
           s.net,
           s.running,
+          s.spent - s.postage,
+          s.postage,
         ].map(aud)),
   ]);
   const csv = [["From", "To", ...header], ...lines]

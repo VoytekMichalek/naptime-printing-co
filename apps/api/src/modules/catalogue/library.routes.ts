@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import {
   libraryProductSchema,
-  approvedIds,
+  totals,
   libraryVersionSchema,
   editLibraryProductSchema,
   type LibraryPhoto,
@@ -25,6 +25,10 @@ const basic = {
   requiresVinyl: true,
 };
 const image = { id: true, originalName: true, createdAt: true };
+const productPhotos = {
+  previewKey: { not: null },
+  category: { in: ["product", "library"] },
+};
 function made(
   item: { printed: boolean; quantity: number; partialQuantity: number },
   stage: string,
@@ -44,7 +48,7 @@ libraryRouter.get("/", async (_req, res) => {
     select: {
       ...basic,
       assets: {
-        where: { previewKey: { not: null } },
+        where: productPhotos,
         orderBy: { createdAt: "desc" },
         select: { id: true },
         take: 1,
@@ -158,7 +162,7 @@ libraryRouter.get("/:id", async (req, res) => {
       ...basic,
       assets: {
         select: image,
-        where: { previewKey: { not: null } },
+        where: productPhotos,
         orderBy: { createdAt: "desc" },
       },
     },
@@ -176,13 +180,15 @@ libraryRouter.get("/:id", async (req, res) => {
       fulfilment: true,
       vinylCut: true,
       approvedAssetId: true,
-      additionalApprovedAssetIds: true,
+      postageCents: true,
+      payments: { select: { amountCents: true } },
       items: {
         orderBy: { position: "asc" },
         select: {
           id: true,
           productId: true,
           quantity: true,
+          unitPriceCents: true,
           printed: true,
           partialQuantity: true,
           requiresVinyl: true,
@@ -193,10 +199,10 @@ libraryRouter.get("/:id", async (req, res) => {
       assets: {
         where: {
           previewKey: { not: null },
-          category: { in: ["finished", "draft"] },
+          category: "finished",
         },
         orderBy: { createdAt: "desc" },
-        select: { ...image, orderItemId: true, category: true },
+        select: { ...image, orderItemId: true },
       },
     },
   });
@@ -208,16 +214,14 @@ libraryRouter.get("/:id", async (req, res) => {
   const orders = rows.map((row) => {
     const reference = orderReference(row.number);
     const matching = row.items.filter((i) => i.productId === id);
-    const approvals = new Set(approvedIds(row));
     for (const a of row.assets) {
-      if (a.category === "draft" && !approvals.has(a.id)) continue;
       if (a.orderItemId && !matching.some((i) => i.id === a.orderItemId))
         continue;
       photos.push({
         id: a.id,
         originalName: a.originalName,
         createdAt: a.createdAt.toISOString(),
-        kind: a.category === "draft" ? "Approved" : "Printed",
+        kind: "Printed",
         reference,
         orderId: row.id,
         shared: !a.orderItemId && matching.length !== row.items.length,
@@ -227,6 +231,8 @@ libraryRouter.get("/:id", async (req, res) => {
       id: row.id,
       reference,
       stage: stageOf(row),
+      balanceCents: totals(row.items, row.postageCents, row.payments)
+        .balanceCents,
       fulfilment: row.fulfilment,
       vinylCut: row.vinylCut,
       needsVinyl: row.items.some((item) => item.requiresVinyl),

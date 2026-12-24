@@ -12,6 +12,9 @@ import {
   Printer,
 } from "lucide-react";
 import {
+  handover,
+  awaitingPayment,
+  isCompleted,
   money,
   workStage,
   stageLabel,
@@ -22,7 +25,7 @@ import { queryClient, send } from "../../lib/api";
 import { duration } from "../../lib/printTime";
 import { dateLabel } from "../../lib/dates";
 import { ErrorState } from "../../components/ui/primitives";
-import { boardStages, byDueDate, overdue } from "./orderList";
+import { boardStages, byDueDate, overdue, sortOrders } from "./orderList";
 import { Stage } from "./OrderRow";
 import { useBoardDrag, type Drop } from "./useBoardDrag";
 import { MoveCard, type Move } from "./MoveCard";
@@ -86,7 +89,14 @@ function amount(o: OrderSummary) {
   return money(o.totalCents) + " paid";
 }
 
-function CardDetails({ order: o, day }: { order: OrderSummary; day: string }) {
+export function CardDetails({
+  order: o,
+  day,
+}: {
+  order: OrderSummary;
+  day: string;
+}) {
+  const completed = isCompleted(o);
   const progress = [];
   if (o.stage === "Approved") {
     if (o.vinylCut) progress.push("Vinyl cut");
@@ -97,7 +107,11 @@ function CardDetails({ order: o, day }: { order: OrderSummary; day: string }) {
     }
   }
   return (
-    <Link to={"/orders/" + o.id} draggable={false} className="board-details">
+    <Link
+      to={"/orders/" + o.id + (completed ? "?view=completed" : "")}
+      draggable={false}
+      className="board-details"
+    >
       <strong>{o.customer.name}</strong>
       <ul className="board-items">
         {o.items.map((item, i) => (
@@ -127,7 +141,21 @@ function CardDetails({ order: o, day }: { order: OrderSummary; day: string }) {
         </div>
       )}
       <div className="board-meta">
-        <DueDate order={o} day={day} />
+        {o.stage === handover ? (
+          o.fulfilmentDate ? (
+            <time dateTime={o.fulfilmentDate}>
+              <CalendarDays size={14} />
+              <span>
+                {o.fulfilment === "pickup" ? "Picked up" : "Shipped"}{" "}
+              </span>
+              {dateLabel(o.fulfilmentDate)}
+            </time>
+          ) : (
+            <span>Date unknown</span>
+          )
+        ) : (
+          <DueDate order={o} day={day} />
+        )}
         <span className="font-semibold text-[#41394f] tabular-nums">
           {amount(o)}
         </span>
@@ -151,7 +179,12 @@ export function Kanban({
   const [message, setMessage] = useState("");
   const [params, setParams] = useSearchParams();
   const manual = params.get("sort") === "manual";
-  const stages = boardStages.filter((s) => !filter || s === filter);
+  const stages = boardStages.filter(
+    (s) => !filter || filter === "active" || s === filter,
+  );
+  const waiting = rows
+    .filter(awaitingPayment)
+    .sort((a, b) => sortOrders(a, b, "fulfilmentDate", true));
   const ranked = [...rows].sort(
     manual
       ? (a, b) =>
@@ -174,7 +207,10 @@ export function Kanban({
         order.reference +
           (workStage(order) === destination.stage
             ? " priority saved"
-            : " moved to " + stageLabel(destination.stage)),
+            : " moved to " +
+              (destination.stage === handover && order.balanceCents > 0
+                ? "Awaiting payment"
+                : stageLabel(destination.stage))),
       );
     },
     onSettled: () =>
@@ -220,47 +256,69 @@ export function Kanban({
   }
   const drag = useBoardDrag(drop);
   return (
-    <div className="kanban">
+    <div className="kanban" data-manual={manual}>
       <div className="board-tools">
-        <label className="relative inline-flex min-h-11 items-center font-semibold text-[#684ba7]">
-          <ArrowDownUp
-            size={16}
-            className="pointer-events-none absolute left-1"
-          />
-          <select
-            aria-label="Sort Kanban"
-            className="min-h-11 cursor-pointer appearance-none rounded-lg bg-transparent pr-6 pl-7 hover:bg-[#f7f5fc]"
-            value={manual ? "manual" : "due"}
-            onChange={(e) => {
-              const next = new URLSearchParams(params);
-              if (e.target.value === "manual") next.set("sort", "manual");
-              else next.delete("sort");
-              setMessage("");
-              setParams(next, { replace: true });
-            }}
-          >
-            <option value="due">Due date</option>
-            <option value="manual">Manual priority</option>
-          </select>
-          <ChevronDown
-            size={15}
-            className="pointer-events-none absolute right-1"
-          />
-        </label>
+        {stages.length > 0 && (
+          <label className="relative inline-flex min-h-11 items-center font-semibold text-[#684ba7]">
+            <ArrowDownUp
+              size={16}
+              className="pointer-events-none absolute left-1"
+            />
+            <select
+              aria-label="Sort Kanban"
+              className="min-h-11 cursor-pointer appearance-none rounded-lg bg-transparent pr-6 pl-7 hover:bg-[#f7f5fc]"
+              value={manual ? "manual" : "due"}
+              onChange={(e) => {
+                const next = new URLSearchParams(params);
+                if (e.target.value === "manual") next.set("sort", "manual");
+                else next.delete("sort");
+                setMessage("");
+                setParams(next, { replace: true });
+              }}
+            >
+              <option value="due">Due date</option>
+              <option value="manual">Manual priority</option>
+            </select>
+            <ChevronDown
+              size={15}
+              className="pointer-events-none absolute right-1"
+            />
+          </label>
+        )}
         <p role="status">
           {move.isPending
             ? "Saving…"
             : message ||
-              (rows.length
-                ? manual
-                  ? "Drag cards to set priority. Tap the grip for more options."
-                  : "Earliest due first. Tap the grip to change stage."
-                : filtered
-                  ? "No matching orders"
-                  : "No active orders. Find pickups and shipments in Completed.")}
+              (rows.length && !stages.length
+                ? "Handed over, oldest first. Record the remaining balance to complete an order."
+                : rows.length
+                  ? manual
+                    ? "Drag cards to set priority. Tap the grip for more options."
+                    : "Earliest due first. Tap the grip to change stage."
+                  : filtered
+                    ? "No matching orders"
+                    : "No active orders. Find pickups and shipments in Completed.")}
         </p>
       </div>
       {!dialog && move.error && <ErrorState error={move.error} />}
+      {waiting.length > 0 && (
+        <section className="awaiting-payment" aria-label="Awaiting payment">
+          <h2>
+            <Stage stage="Awaiting payment" /> {waiting.length}
+          </h2>
+          <div className="lane-cards">
+            {waiting.map((order) => (
+              <article
+                className="board-card"
+                key={order.id}
+                aria-label={order.reference}
+              >
+                <CardDetails order={order} day={day} />
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
       <div
         className="board-track"
         role="region"

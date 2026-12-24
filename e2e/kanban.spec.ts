@@ -1,9 +1,9 @@
-import { test, expect, choose, session, database } from "./fixtures";
+import { test, expect, choose, session, database, receipt } from "./fixtures";
 
 test("Kanban keeps dragged priorities across reload, supports keyboard moves and confirms stage changes", async ({
   page,
 }, info) => {
-  await session(page);
+  const actor = await session(page);
   const db = database();
   const orders = [
     ["Jules Smith", "Enquiry", "Name sign"],
@@ -24,6 +24,10 @@ test("Kanban keeps dragged priorities across reload, supports keyboard moves and
           stage,
           customer: { create: { name } },
           dueDate: "2026-12-23",
+          payments:
+            stage === "Shipped / Picked Up"
+              ? receipt(actor, 1250, "2026-12-22")
+              : undefined,
           items: {
             create: (stage === "Design"
               ? [description, "Matching bag tag", "Gift box"]
@@ -66,7 +70,7 @@ test("Kanban keeps dragged priorities across reload, supports keyboard moves and
   await expect(lane("Cancelled")).toHaveCount(0);
   await expect(lane("Shipped / Picked Up")).toHaveCount(0);
   await expect(board.getByRole("article")).toHaveCount(6);
-  await expect(lane("Awaiting vinyl cutting")).toContainText("Charlie Bell");
+  await expect(lane("Awaiting Vinyl")).toContainText("Charlie Bell");
   await expect(lane("Ready")).toContainText("Sam Nolan");
   await expect(board).not.toContainText("Dylan Hill");
   await expect(board).not.toContainText("Kim Grey");
@@ -161,6 +165,7 @@ test("Kanban keeps dragged priorities across reload, supports keyboard moves and
   await button("Confirm move").click();
   await expect(lane("Design")).toContainText("Jules Smith");
   await expect(enquiries).toHaveCount(1);
+  await page.getByRole("button", { name: "Show search" }).click();
   await page.getByLabel("Search orders").fill("Matching bag tag");
   await expect(board.getByRole("article")).toHaveCount(1);
   await board.getByRole("link", { name: /Casey Lee/ }).click();
@@ -189,10 +194,10 @@ test("Kanban keeps dragged priorities across reload, supports keyboard moves and
     await expect(board).not.toContainText("Kim Grey");
   }
   await page.goto("/admin/completed");
-  const completed = page.getByRole("table", { name: "Completed orders" });
+  const completed = page.getByRole("region", { name: "Completed orders" });
   await expect(completed).toContainText("Dylan Hill");
   await expect(completed).toContainText("Date unknown");
-  await expect(completed.locator("tbody tr")).toHaveCount(1);
+  await expect(completed.getByRole("article")).toHaveCount(1);
 });
 
 test("dragging down a long column scrolls the page to the last order", async ({
@@ -228,6 +233,10 @@ test("dragging down a long column scrolls the page to the last order", async ({
   const column = page.getByRole("region", { name: "Design", exact: true });
   const cards = column.getByRole("article");
   await expect(cards).toHaveCount(7);
+  // The URL changes before React finishes reordering the same seven cards.
+  // Centre the first card only once manual priority has taken effect.
+  await expect(cards.first()).toHaveAccessibleName("NP-00007");
+  await expect(cards.last()).toHaveAccessibleName("NP-00001");
   await cards
     .first()
     .evaluate((card) => card.scrollIntoView({ block: "center" }));

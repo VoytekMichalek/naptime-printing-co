@@ -41,13 +41,13 @@ export function client(cookie: string) {
       request(app)
         .get("/api" + url)
         .set("Cookie", cookie),
-    post: (url: string, body: unknown) =>
+    post: (url: string, body: string | object | undefined) =>
       request(app)
         .post("/api" + url)
         .set("Cookie", cookie)
         .set("Origin", origin)
         .send(body),
-    put: (url: string, body: unknown) =>
+    put: (url: string, body: string | object | undefined) =>
       request(app)
         .put("/api" + url)
         .set("Cookie", cookie)

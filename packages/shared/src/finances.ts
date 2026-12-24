@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { dateSchema } from "./schemas.js";
 
-export const supplyStatuses = ["Ordered", "Paid", "Cancelled"] as const;
+const supplyStatuses = ["Ordered", "Paid", "Cancelled"] as const;
 const fields = z.object({
   supplier: z.string().trim().min(1, "Enter the supplier").max(160),
   description: z.string().trim().min(1, "Enter the supplies").max(2000),
@@ -29,13 +29,23 @@ function validate(data: z.infer<typeof fields>, ctx: z.RefinementCtx) {
       message: "Payment date must be on or after the order date.",
     });
 }
+// Older clients sent Ordered with no payment date. Supplies are bought upfront.
+export function upfrontPurchase<
+  T extends { status: string; orderedOn: string; paidOn: string | null },
+>(purchase: T) {
+  return purchase.status === "Ordered"
+    ? { ...purchase, status: "Paid" as const, paidOn: purchase.orderedOn }
+    : purchase;
+}
 export const newSupplySchema = fields
   .extend({ submissionId: z.uuid() })
-  .superRefine(validate);
+  .superRefine(validate)
+  .transform(upfrontPurchase);
 export const editSupplySchema = fields
   .extend({ version: z.number().int().positive() })
-  .superRefine(validate);
-export type Supply = z.infer<typeof editSupplySchema> & {
+  .superRefine(validate)
+  .transform(upfrontPurchase);
+export type Supply = z.input<typeof editSupplySchema> & {
   id: string;
   postageOrderId?: string | null;
 };
@@ -61,20 +71,16 @@ export function cashSummary(
   const paid = supplies.filter(
     (s) => s.status === "Paid" && s.paidOn && within(s.paidOn),
   );
-  const pending = supplies.filter((s) => s.status === "Ordered");
   const received = payments.reduce((sum, r) => sum + r.amountCents, 0);
   const spent = paid.reduce((sum, s) => sum + s.totalCents, 0);
-  const committed = pending.reduce((sum, s) => sum + s.totalCents, 0);
   return {
     received,
     spent,
     profit: received - spent,
-    committed,
     payments,
     paid,
-    pending,
     purchases: supplies.filter(
-      (s) => within(s.orderedOn) || (!!s.paidOn && within(s.paidOn)),
+      (s) => !s.postageOrderId && within(s.paidOn ?? s.orderedOn),
     ),
   };
 }

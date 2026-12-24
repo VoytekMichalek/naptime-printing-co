@@ -62,14 +62,14 @@ test("approves multiple designs, cuts before printing and manages linked product
   await button("Remove unwanted.png").click();
   await button("Preview board.png").click();
   await expect(
-    page.getByRole("dialog", { name: "Design preview" }),
+    page.getByRole("dialog", { name: "Photo preview" }),
   ).toBeVisible();
   await page
-    .getByRole("dialog", { name: "Design preview" })
+    .getByRole("dialog", { name: "Photo preview" })
     .getByRole("button", { name: "Close dialog" })
     .click();
-  await choose(page, "Photo 1 for", "1 · Red stocking");
-  await choose(page, "Photo 2 for", "2 · Blue board");
+  await choose(page, "Photo 1 for", "1 · Red stocking · Stocking");
+  await choose(page, "Photo 2 for", "2 · Blue board · Board");
   await fits();
   await page.screenshot({
     path: testInfo.outputPath("design-confirmation.png"),
@@ -118,6 +118,8 @@ test("approves multiple designs, cuts before printing and manages linked product
   await page
     .locator('input[aria-label="Add approved photos"]')
     .setInputFiles({ ...photo, name: "shared.png" });
+  await expect(button("Save approved draft")).toBeDisabled();
+  await choose(page, "Photo 1 for", "Whole order");
   await button("Save approved draft").click();
   await expect(dialog).toBeHidden();
   await expect(page.locator("#step-2 img")).toHaveCount(3);
@@ -133,9 +135,10 @@ test("approves multiple designs, cuts before printing and manages linked product
   ).toHaveCount(3);
   await button("Overview").click();
   await page.getByRole("link", { name: "Stocking", exact: true }).click();
-  await expect(page.getByRole("img", { name: "stocking.png" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Photos (0)" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "stocking.png" })).toHaveCount(0);
   await expect(page.getByRole("img", { name: "board.png" })).toHaveCount(0);
-  await expect(page.getByRole("img", { name: "shared.png" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "shared.png" })).toHaveCount(0);
   await button("Edit product").click();
   await page.getByLabel("Product name").fill("Christmas stockings");
   await button("Save changes").click();

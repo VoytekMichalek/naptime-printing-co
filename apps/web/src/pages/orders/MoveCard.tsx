@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import {
   boardMoveBlock,
   handover,
+  money,
   workStages,
   workStage,
   readyForHandover,
@@ -149,6 +150,12 @@ export function MoveCard({
               </Field>
             ) : (
               <p>{impact(o, stage)}</p>
+            )}
+            {stage === handover && o.balanceCents > 0 && (
+              <p>
+                {money(o.balanceCents)} owing. This order will stay in Orders
+                under Awaiting payment until paid in full.
+              </p>
             )}
             <Button
               disabled={pending || (approval && !confirmed)}

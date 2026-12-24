@@ -1,104 +1,24 @@
-import { CalendarCheck, Clock3, PackageCheck, ShoppingBag } from "lucide-react";
+import { usePageState } from "../../components/StudioScreen";
 import {
-  confirmed,
-  handover,
+  handoverDays,
   money,
-  offsetDate,
   sum,
-  awaitingVinyl,
-  readyForHandover,
-  workStage,
-  stageLabel,
   type Report,
-  type ReportData,
   type ReportOrder,
 } from "@naptime/shared";
 import { Panel } from "../../components/ui/primitives";
-import { estimate, pipeline, missingEstimates } from "../../lib/printTime";
 import { dateLabel } from "../../lib/dates";
 import { Drill, Ranking, Stat, orderRow, dateSpan, type Detail } from "./parts";
 import { Trend } from "./Trend";
 
-function workload(data: ReportData, day: string) {
-  const open = data.orders
-    .filter((o) => confirmed(o) && o.stage !== handover)
-    .sort((a, b) => (a.dueDate || "z").localeCompare(b.dueDate || "z"));
-  const work = pipeline(open);
-  const week = offsetDate(day, 6);
-  const due = open.filter(
-    (o) => o.dueDate && o.dueDate >= day && o.dueDate <= week,
-  );
-  const late = open.filter((o) => o.dueDate && o.dueDate < day);
-  const enquiries = data.orders.filter((o) => o.stage === "Enquiry");
-  const stages = ["Design", "Approved", awaitingVinyl, readyForHandover].map(
-    (stage) =>
-      [stageLabel(stage), open.filter((o) => workStage(o) === stage)] as const,
-  );
-  const groups = [
-    ["Overdue", late],
-    ["Due in the next 7 days", due],
-    ["Enquiries", enquiries],
-  ] as const;
-  return (
-    <Panel>
-      <h2>Production today</h2>
-      <p className="report-caption">
-        All dates · {open.length} orders in progress
-      </p>
-      <p className="my-3 text-sm">
-        Print time left · <strong>{estimate(work)}</strong>
-        {work.unknownUnits > 0 && " · " + missingEstimates(work.unknownUnits)}
-      </p>
-      {stages.map(([label, orders]) => (
-        <Drill
-          key={label}
-          detail={{
-            title: label,
-            description: "In progress, earliest due first.",
-            rows: orders.map(orderRow),
-          }}
-        >
-          <span className="flex-1">{label}</span>
-          <strong>{orders.length}</strong>
-        </Drill>
-      ))}
-      <div className="mt-2 border-t border-[#eee7f5] pt-2">
-        {groups.map(([label, orders]) => (
-          <Drill
-            key={label}
-            detail={{
-              title: label,
-              description:
-                label === "Enquiries"
-                  ? "Awaiting confirmation."
-                  : "Open production orders as of " + dateLabel(day),
-              rows: orders.map(orderRow),
-            }}
-          >
-            <span
-              className={
-                "flex-1 font-semibold " +
-                (label === "Overdue" && late.length ? "text-[#ad3955]" : "")
-              }
-            >
-              {label}
-            </span>
-            <strong>{orders.length}</strong>
-          </Drill>
-        ))}
-      </div>
-    </Panel>
-  );
-}
-
-function products(orders: ReportOrder[]) {
+function products(orders: ReportOrder[], quantityFirst: boolean) {
   const grouped = new Map<
     string,
     {
       label: string;
       quantity: number;
-      metric: number;
-      orders: Set<ReportOrder>;
+      value: number;
+      lines: Map<ReportOrder, { quantity: number; value: number }>;
     }
   >();
   for (const order of orders)
@@ -108,53 +28,49 @@ function products(orders: ReportOrder[]) {
       const row = grouped.get(key) ?? {
         label: item.name,
         quantity: 0,
-        metric: 0,
-        orders: new Set<ReportOrder>(),
+        value: 0,
+        lines: new Map(),
       };
-      row.metric += item.value;
+      row.value += item.value;
       row.quantity += item.quantity;
-      row.orders.add(order);
+      const line = row.lines.get(order) ?? { quantity: 0, value: 0 };
+      line.quantity += item.quantity;
+      line.value += item.value;
+      row.lines.set(order, line);
       grouped.set(key, row);
     }
   return [...grouped.values()].map((r) => ({
     label: r.label,
-    hint: "× " + r.quantity,
-    metric: r.metric,
-    value: money(r.metric),
+    hint: r.quantity + (r.quantity === 1 ? " item" : " items"),
+    metric: quantityFirst ? r.quantity : r.value,
+    value: money(r.value),
     detail: {
       title: r.label,
-      description: "Orders containing this item, showing whole order totals.",
-      rows: [...r.orders].map(orderRow),
+      description: "Only this product’s share of each order, before postage.",
+      rows: Array.from(r.lines, ([o, line]) => ({
+        ...orderRow(o),
+        note: o.reference + " · Qty " + line.quantity,
+        value: money(line.value),
+      })),
     },
   }));
 }
 
-export function Operations({
-  report,
-  data,
-  day,
-}: {
-  report: Report;
-  data: ReportData;
-  day: string;
-}) {
-  const { current: c, prior: p } = report;
-  const sources = new Map<string, ReportOrder[]>();
-  for (const o of c.placed) {
-    if (!sources.has(o.source)) sources.set(o.source, []);
-    sources.get(o.source)!.push(o);
-  }
-  const booked: Detail = {
-    title: "New orders",
-    description: dateSpan(c) + " · Order totals include postage.",
-    rows: c.placed.map(orderRow),
-  };
-  const handovers: Detail = {
-    title: "Completed orders",
-    description: "Shipped or picked up · " + dateSpan(c),
-    rows: c.completed.map((o) => ({
+function handoverDetail(
+  orders: ReportOrder[],
+  title: string,
+  description: string,
+): Detail {
+  return {
+    title,
+    description,
+    rows: orders.map((o) => ({
       ...orderRow(o),
-      note: o.reference + " · " + dateLabel(o.fulfilmentDate!),
+      note:
+        o.reference +
+        " · " +
+        (o.fulfilment === "pickup" ? "Picked up " : "Shipped ") +
+        dateLabel(o.fulfilmentDate!),
       value: !o.dueDate
         ? "No due date"
         : o.fulfilmentDate! <= o.dueDate
@@ -162,52 +78,96 @@ export function Operations({
           : "Late",
     })),
   };
+}
+const days = (n: number) => n + (n === 1 ? " day" : " days");
+
+export function Operations({ report }: { report: Report }) {
+  const [quantityFirst, setQuantityFirst] = usePageState(
+    "rank-by-quantity",
+    true,
+  );
+  const { current: c, prior: p } = report;
+  const sources = new Map<string, ReportOrder[]>();
+  for (const o of c.placed) {
+    if (!sources.has(o.source)) sources.set(o.source, []);
+    sources.get(o.source)!.push(o);
+  }
+  const period = dateSpan(c);
+  const booked: Detail = {
+    title: "New orders",
+    description: period + " · Order totals include postage.",
+    rows: c.placed.map(orderRow),
+  };
+  const completed = handoverDetail(
+    c.completed,
+    "Completed orders",
+    period + " · Handed over and paid in full.",
+  );
+  const dated = c.handedOver.filter((o) => o.dueDate);
+  const late = dated.filter((o) => o.fulfilmentDate! > o.dueDate!);
+  const eligible = c.handedOver.filter((o) => handoverDays(o) !== null);
+  const turnaround: Detail = {
+    title: "Time to handover",
+    description: period + " · Calendar days from entry to pickup or shipping.",
+    rows: eligible.map((o) => ({
+      ...orderRow(o),
+      note:
+        o.reference +
+        " · " +
+        dateLabel(o.opened) +
+        " – " +
+        dateLabel(o.fulfilmentDate!),
+      value: days(handoverDays(o)!),
+    })),
+  };
   return (
     <>
-      <div className="stat-grid grid-cols-2 md:grid-cols-4">
+      <div className="stat-grid ops-stats">
         <Stat
           title="New orders"
           value={c.placed.length}
           prior={p.placed.length}
-          icon={ShoppingBag}
-          tone="bg-[#ece4ff] text-[#7251b2]"
+          action={booked}
         />
         <Stat
           title="Completed"
           value={c.completed.length}
           prior={p.completed.length}
-          icon={PackageCheck}
-          tone="bg-[#e2f6ed] text-[#218063]"
+          action={completed}
         />
         <Stat
           title="On time"
           value={c.rate}
           prior={p.rate}
-          icon={CalendarCheck}
-          tone="bg-[#e5efff] text-[#416fb4]"
           format={(n) => n + "%"}
           unit=" pts"
+          action={handoverDetail(
+            dated,
+            "On-time handovers",
+            period + " · Only jobs with a due date.",
+          )}
         />
         <Stat
           title="Avg. turnaround"
           value={c.turnaround}
           prior={p.turnaround}
-          icon={Clock3}
-          tone="bg-[#ffebdf] text-[#b4582c]"
-          format={(n) => n + (n === 1 ? " day" : " days")}
+          format={days}
           reverse
+          action={turnaround}
         />
       </div>
-      <div className="report-main">
-        <Trend ops report={report} />
+      <Trend ops report={report} />
+      <div className="report-pair">
         <Panel className="report-breakdown">
-          <h2>Order breakdown</h2>
-          <p className="report-caption">Confirmed work by date entered</p>
+          <h2>Order value</h2>
+          <p className="report-caption">
+            New confirmed orders, including postage
+          </p>
+          <Drill detail={booked}>
+            <span className="flex-1">Total booked</span>
+            <strong>{money(c.booked)}</strong>
+          </Drill>
           <dl className="report-lines">
-            <div>
-              <dt>Order value incl. postage</dt>
-              <dd>{money(c.booked)}</dd>
-            </div>
             <div>
               <dt>Average order</dt>
               <dd>{c.avgOrder === null ? "—" : money(c.avgOrder)}</dd>
@@ -216,49 +176,70 @@ export function Operations({
               <dt>Items ordered</dt>
               <dd>{c.units}</dd>
             </div>
-            <div>
-              <dt>On time with a due date</dt>
-              <dd>{c.due ? c.onTime + " of " + c.due : "—"}</dd>
-            </div>
           </dl>
-          <Drill detail={booked}>
-            <span className="flex-1">New orders</span>
-            <strong>{c.placed.length}</strong>
-          </Drill>
-          <Drill detail={handovers}>
-            <span className="flex-1">Completed orders</span>
-            <strong>{c.completed.length}</strong>
-          </Drill>
-          <p className="report-caption">
-            Turnaround runs from entry to handover. On-time rates use completed
-            orders with a due date.
-          </p>
         </Panel>
-      </div>
-      <div className="report-pair report-workload">
-        {workload(data, day)}
-        <div className="grid min-w-0 content-start gap-4">
-          <Ranking
-            title="Top products"
-            caption="Items on new orders, ranked by value before postage"
-            list={products(c.placed)}
-          />
-          <Ranking
-            title="Where orders came from"
-            caption="New orders by source and total value"
-            list={[...sources.entries()].map(([label, orders]) => ({
-              label,
-              metric: orders.length,
-              hint: "× " + orders.length,
-              value: money(sum(orders, (o) => o.totalCents)),
-              detail: {
-                title: label,
-                description: dateSpan(c),
-                rows: orders.map(orderRow),
-              },
-            }))}
-          />
-        </div>
+        <Panel className="report-breakdown">
+          <h2>Delivery performance</h2>
+          <p className="report-caption">
+            All handovers by date, including unpaid jobs
+          </p>
+          <Drill detail={handoverDetail(c.handedOver, "Handovers", period)}>
+            <span className="flex-1">Shipped or picked up</span>
+            <strong>{c.handedOver.length}</strong>
+          </Drill>
+          <Drill detail={handoverDetail(late, "Late handovers", period)}>
+            <span className="flex-1">Late</span>
+            <strong className={late.length ? "negative" : ""}>
+              {late.length}
+            </strong>
+          </Drill>
+          <Drill
+            detail={handoverDetail(dated, "Handovers with due dates", period)}
+          >
+            <span className="flex-1">On time with a due date</span>
+            <strong>{c.due ? c.onTime + " of " + c.due : "—"}</strong>
+          </Drill>
+        </Panel>
+        <Ranking
+          title="Top products"
+          caption="Items on new orders, excluding postage"
+          list={products(c.placed, quantityFirst)}
+          controls={
+            <div
+              className="trend-mode"
+              role="group"
+              aria-label="Rank products by"
+            >
+              <button
+                aria-pressed={quantityFirst}
+                onClick={() => setQuantityFirst(true)}
+              >
+                Quantity
+              </button>
+              <button
+                aria-pressed={!quantityFirst}
+                onClick={() => setQuantityFirst(false)}
+              >
+                Value
+              </button>
+            </div>
+          }
+        />
+        <Ranking
+          title="Where orders came from"
+          caption="New orders by source and total value"
+          list={[...sources.entries()].map(([label, orders]) => ({
+            label,
+            metric: orders.length,
+            hint: orders.length + (orders.length === 1 ? " order" : " orders"),
+            value: money(sum(orders, (o) => o.totalCents)),
+            detail: {
+              title: label,
+              description: period,
+              rows: orders.map(orderRow),
+            },
+          }))}
+        />
       </div>
     </>
   );

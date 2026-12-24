@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
-import { Banknote, Factory, Download, CalendarDays } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Banknote, Factory, Download, ArrowUpRight } from "lucide-react";
 import {
   buildReport,
   dateSchema,
@@ -17,6 +17,7 @@ import { Picker } from "../../components/ui/Picker";
 import { Calendar } from "../../components/ui/Calendar";
 import { Cash } from "./Cash";
 import { Operations } from "./Operations";
+import { Balances, Production } from "./Today";
 import { dateSpan } from "./parts";
 import { download } from "./download";
 import { Comparison } from "./Comparison";
@@ -72,6 +73,24 @@ export function Reports() {
             Operations
           </button>
         </div>
+        <Link className="report-link" to={ops ? "/orders" : "/transactions"}>
+          {ops ? "Open Orders" : "Transactions"} <ArrowUpRight size={16} />
+        </Link>
+      </header>
+      {q.isPending ? (
+        <Loading />
+      ) : q.error ? (
+        <ErrorState error={q.error} retry={() => void q.refetch()} />
+      ) : ops ? (
+        <Production data={q.data} day={day} />
+      ) : (
+        <Balances data={q.data} day={day} />
+      )}
+      <div className="period-controls">
+        <div>
+          <h2 className="display">{ops ? "Order performance" : "Cash flow"}</h2>
+          {range !== "Custom dates" && <span>{dateSpan({ from, to })}</span>}
+        </div>
         <Picker
           aria-label="Report period"
           value={range}
@@ -86,7 +105,7 @@ export function Reports() {
         >
           <Download size={16} /> Export CSV
         </Button>
-      </header>
+      </div>
       <div className="report-dates">
         {range === "Custom dates" ? (
           <div className="grid w-full grid-cols-2 gap-3 max-[374px]:grid-cols-1 sm:max-w-sm">
@@ -105,12 +124,7 @@ export function Reports() {
               />
             </Field>
           </div>
-        ) : (
-          <span className="flex items-center gap-2 font-semibold text-[#50435f]">
-            <CalendarDays size={16} />
-            {dateSpan({ from, to })}
-          </span>
-        )}
+        ) : null}
         {report && (
           <Comparison
             ops={ops}
@@ -124,14 +138,11 @@ export function Reports() {
         <div className="mt-4">
           <ErrorState error={new Error(invalid)} />
         </div>
-      ) : q.isPending ? (
-        <Loading />
-      ) : q.error ? (
-        <ErrorState error={q.error} retry={() => void q.refetch()} />
       ) : (
+        q.isSuccess &&
         report &&
         (ops ? (
-          <Operations key={from + to} report={report} data={q.data} day={day} />
+          <Operations key={from + to} report={report} />
         ) : (
           <Cash key={from + to} report={report} data={q.data} />
         ))

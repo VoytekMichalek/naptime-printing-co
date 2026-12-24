@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useRef } from "react";
+import { usePageState } from "../../components/StudioScreen";
+import { IntervalTable } from "./IntervalTable";
 import { Link } from "react-router-dom";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { money, type Report } from "@naptime/shared";
@@ -7,8 +9,8 @@ import { dateLabel } from "../../lib/dates";
 import { Drill, dateSpan, ledgerLink, orderRow } from "./parts";
 
 type Point = Report["series"][number];
-const teal = "#29a183",
-  gold = "#ed9964",
+const teal = "#20977f",
+  gold = "#ed9766",
   purple = "#7954bc";
 const compact = new Intl.NumberFormat("en-AU", {
   notation: "compact",
@@ -63,9 +65,9 @@ function Bar({
   if (!v) return null;
   return (
     <span
-      className="absolute w-[31%] max-w-6"
+      className="absolute w-[28%] max-w-9"
       style={{
-        [side]: "52%",
+        [side]: "51%",
         top: Math.min(y(v), y(0)) + "%",
         height: Math.abs(y(0) - y(v)) + "%",
         minHeight: "1px",
@@ -83,10 +85,14 @@ export function Trend({
   report: Report;
   ops?: boolean;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const { series, unit } = report;
   const n = series.length;
-  const [running, setRunning] = useState(false);
-  const [index, setIndex] = useState(n - 1);
+  const stateKey =
+    (ops ? "ops" : "cash") + report.current.from + report.current.to;
+  const [mode, setMode] = usePageState(stateKey + "-mode", "period");
+  const running = mode === "running";
+  const [index, setIndex] = usePageState(stateKey + "-index", n - 1);
   const selected = series[index]!;
   const values = (s: Point) =>
     ops
@@ -110,235 +116,268 @@ export function Trend({
   const line = (s: Point) => (running ? s.running : s.net);
   const coords = series.map((s, i) => x(i) + "," + y(line(s))).join(" ");
   const hasActivity = series.some((s) =>
-    ops
-      ? s.placed.length + s.completed.length
-      : s.payments || s.refunds || s.corrections || s.spent,
+    ops ? s.placed.length + s.completed.length : s.entries.length || s.spent,
   );
   const short = (s: Point) => tick(s, unit);
   return (
     <Panel className="trend">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2>{ops ? "Order activity" : "Cash flow trend"}</h2>
-        {!ops && (
-          <div className="trend-mode">
-            <button aria-pressed={!running} onClick={() => setRunning(false)}>
-              By period
-            </button>
-            <button aria-pressed={running} onClick={() => setRunning(true)}>
+        <h2 tabIndex={-1} ref={heading}>
+          {ops ? "Order activity" : "Cash flow trend"}
+        </h2>
+        <div className="trend-mode" role="group" aria-label="Report display">
+          <button
+            aria-pressed={mode === "period"}
+            onClick={() => setMode("period")}
+          >
+            {ops ? "Chart" : "By period"}
+          </button>
+          {!ops && (
+            <button aria-pressed={running} onClick={() => setMode("running")}>
               Running net
             </button>
-          </div>
-        )}
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-[#675d77]">
-        {names.map((name, j) => (
-          <span key={name} className="inline-flex items-center gap-1.5">
-            <span
-              className="size-2.5 rounded-sm"
-              style={{ background: colors[j] }}
-            />
-            {name}
-          </span>
-        ))}
-        <span className="ml-auto">By {unit.toLowerCase()}</span>
-      </div>
-      {hasActivity ? (
-        <>
-          <div
-            className="plot"
-            role="group"
-            aria-label={
-              ops ? "Order activity by period" : "Cash flow by period"
-            }
+          )}
+          <button
+            aria-pressed={mode === "table"}
+            onClick={() => setMode("table")}
           >
-            {ticks.map((t) => (
-              <div
-                key={t}
-                className="plot-grid"
-                style={{
-                  top: y(t) + "%",
-                  borderColor: t === 0 ? "#c4b8dc" : "#eeeaf5",
-                }}
-              >
-                <span>{label(t)}</span>
-              </div>
-            ))}
-            {series.map((s, i) => {
-              const valuesAt = values(s);
-              const caption =
-                dateSpan(s) +
-                ", " +
-                names
-                  .map((name, j) => name + " " + format(valuesAt[j]!))
-                  .join(", ");
-              const selected = i === index;
-              const visible = i % Math.ceil(n / 7) === 0;
-              return (
-                <button
-                  type="button"
-                  key={s.from}
-                  aria-label={caption}
-                  aria-pressed={selected}
-                  style={{ left: (i * 100) / n + "%", width: 100 / n + "%" }}
-                  onMouseEnter={() => setIndex(i)}
-                  onFocus={() => setIndex(i)}
-                  onClick={() => setIndex(i)}
-                >
-                  {!running && (
-                    <>
-                      <Bar
-                        v={valuesAt[0]!}
-                        color={colors[0]!}
-                        y={y}
-                        side="right"
-                      />
-                      <Bar
-                        v={valuesAt[1]!}
-                        color={colors[1]!}
-                        y={y}
-                        side="left"
-                      />
-                    </>
-                  )}
-                  {!ops && (
-                    <span
-                      className="plot-dot"
-                      style={{ top: y(line(s)) + "%" }}
-                    />
-                  )}
-                  {visible && (
-                    <span
-                      className={
-                        "plot-label " +
-                        ((unit === "Month" && n <= 6) ||
-                        i % (2 * Math.ceil(n / 7)) === 0
-                          ? ""
-                          : "wide-label")
-                      }
-                    >
-                      {short(s)}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-            {!ops && n > 1 && (
-              <svg
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-                viewBox="0 0 100 100"
-                preserveAspectRatio="none"
-              >
-                {running && (
-                  <polygon
-                    fill="#805cc219"
-                    points={
-                      x(0) +
-                      "," +
-                      y(0) +
-                      " " +
-                      coords +
-                      " " +
-                      x(n - 1) +
-                      "," +
-                      y(0)
-                    }
-                  />
-                )}
-                <polyline
-                  vectorEffect="non-scaling-stroke"
-                  fill="none"
-                  stroke={purple}
-                  strokeWidth="2.75"
-                  strokeLinejoin="round"
-                  points={coords}
+            Table
+          </button>
+        </div>
+      </div>
+      {mode === "table" ? (
+        <IntervalTable
+          ops={ops}
+          report={report}
+          select={(i) => {
+            setIndex(i);
+            setMode("period");
+            heading.current?.focus({ preventScroll: true });
+            heading.current?.scrollIntoView({ block: "start" });
+          }}
+        />
+      ) : (
+        <>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-[#675d77]">
+            {names.map((name, j) => (
+              <span key={name} className="inline-flex items-center gap-1.5">
+                <span
+                  className="size-2.5 rounded-sm"
+                  style={{ background: colors[j] }}
                 />
-              </svg>
-            )}
+                {name}
+              </span>
+            ))}
+            <span className="ml-auto">By {unit.toLowerCase()}</span>
           </div>
-          <div className="plot-summary">
-            <div className="plot-interval">
-              <button
-                className="plot-step"
-                disabled={!index}
-                aria-label="Previous interval"
-                onClick={() => setIndex(index - 1)}
+          {hasActivity ? (
+            <>
+              <div
+                className="plot"
+                role="group"
+                aria-label={
+                  ops ? "Order activity by period" : "Cash flow by period"
+                }
               >
-                <ChevronLeft size={18} />
-              </button>
-              <span className="text-center">{dateSpan(selected)}</span>
-              <button
-                className="plot-step"
-                disabled={index === n - 1}
-                aria-label="Next interval"
-                onClick={() => setIndex(index + 1)}
-              >
-                <ChevronRight size={18} />
-              </button>
-            </div>
-            <div className="plot-values" aria-live="polite">
-              {names.map((name, j) => (
-                <div key={name}>
-                  <small className="block">{name}</small>
-                  <strong>{format(values(selected)[j]!)}</strong>
+                {ticks.map((t) => (
+                  <div
+                    key={t}
+                    className="plot-grid"
+                    style={{
+                      top: y(t) + "%",
+                      borderColor: t === 0 ? "#c4b8dc" : "#eeeaf5",
+                    }}
+                  >
+                    <span>{label(t)}</span>
+                  </div>
+                ))}
+                {series.map((s, i) => {
+                  const valuesAt = values(s);
+                  const caption =
+                    dateSpan(s) +
+                    ", " +
+                    names
+                      .map((name, j) => name + " " + format(valuesAt[j]!))
+                      .join(", ");
+                  const selected = i === index;
+                  const visible = i % Math.ceil(n / 7) === 0;
+                  return (
+                    <button
+                      type="button"
+                      key={s.from}
+                      aria-label={caption}
+                      aria-pressed={selected}
+                      style={{
+                        left: (i * 100) / n + "%",
+                        width: 100 / n + "%",
+                      }}
+                      onFocus={() => setIndex(i)}
+                      onClick={() => setIndex(i)}
+                    >
+                      {!running && (
+                        <>
+                          <Bar
+                            v={valuesAt[0]!}
+                            color={colors[0]!}
+                            y={y}
+                            side="right"
+                          />
+                          <Bar
+                            v={valuesAt[1]!}
+                            color={colors[1]!}
+                            y={y}
+                            side="left"
+                          />
+                        </>
+                      )}
+                      {!ops && (
+                        <span
+                          className="plot-dot"
+                          style={{ top: y(line(s)) + "%" }}
+                        />
+                      )}
+                      {visible && (
+                        <span
+                          className={
+                            "plot-label " +
+                            ((unit === "Month" && n <= 6) ||
+                            i % (2 * Math.ceil(n / 7)) === 0
+                              ? ""
+                              : "wide-label")
+                          }
+                        >
+                          {short(s)}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+                {!ops && n > 1 && (
+                  <svg
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                  >
+                    {running && (
+                      <polygon
+                        fill="#805cc219"
+                        points={
+                          x(0) +
+                          "," +
+                          y(0) +
+                          " " +
+                          coords +
+                          " " +
+                          x(n - 1) +
+                          "," +
+                          y(0)
+                        }
+                      />
+                    )}
+                    <polyline
+                      vectorEffect="non-scaling-stroke"
+                      fill="none"
+                      stroke={purple}
+                      strokeWidth="2.75"
+                      strokeLinejoin="round"
+                      points={coords}
+                    />
+                  </svg>
+                )}
+              </div>
+              <div className="plot-summary">
+                <div className="plot-interval">
+                  <button
+                    className="plot-step"
+                    disabled={!index}
+                    aria-label="Previous interval"
+                    onClick={() => setIndex(index - 1)}
+                  >
+                    <ChevronLeft size={18} />
+                  </button>
+                  <span className="text-center">
+                    {dateSpan(
+                      running
+                        ? { from: report.current.from, to: selected.to }
+                        : selected,
+                    )}
+                  </span>
+                  <button
+                    className="plot-step"
+                    disabled={index === n - 1}
+                    aria-label="Next interval"
+                    onClick={() => setIndex(index + 1)}
+                  >
+                    <ChevronRight size={18} />
+                  </button>
                 </div>
-              ))}
-            </div>
-          </div>
-          {ops ? (
-            <Drill
-              detail={{
-                title: "Orders in this interval",
-                description: dateSpan(selected),
-                rows: [
-                  ...selected.placed.map((o) => ({
-                    ...orderRow(o),
-                    note: o.reference + " · Opened " + dateLabel(o.opened),
-                  })),
-                  ...selected.completed.map((o) => ({
-                    ...orderRow(o),
-                    note:
-                      o.reference +
-                      " · Completed " +
-                      dateLabel(o.fulfilmentDate!),
-                  })),
-                ],
-              }}
-            >
-              {selected.placed.length + selected.completed.length
-                ? "View order activity"
-                : "No orders in this interval"}
-            </Drill>
+                <div className="plot-values" aria-live="polite">
+                  {names.map((name, j) => (
+                    <div key={name}>
+                      <small className="block">{name}</small>
+                      <strong>{format(values(selected)[j]!)}</strong>
+                    </div>
+                  ))}
+                </div>
+                {ops ? (
+                  <Drill
+                    detail={{
+                      title: "Orders in this interval",
+                      description: dateSpan(selected),
+                      rows: [
+                        ...selected.placed.map((o) => ({
+                          ...orderRow(o),
+                          note:
+                            o.reference + " · Opened " + dateLabel(o.opened),
+                        })),
+                        ...selected.completed.map((o) => ({
+                          ...orderRow(o),
+                          note:
+                            o.reference +
+                            " · Completed " +
+                            dateLabel(o.fulfilmentDate!),
+                        })),
+                      ],
+                    }}
+                  >
+                    {selected.placed.length + selected.completed.length
+                      ? "View order activity"
+                      : "No orders in this interval"}
+                  </Drill>
+                ) : (
+                  <Link
+                    className="report-link"
+                    to={ledgerLink({
+                      from: running ? report.current.from : selected.from,
+                      to: selected.to,
+                    })}
+                  >
+                    View transactions <ArrowRight size={15} />
+                  </Link>
+                )}
+              </div>
+            </>
           ) : (
-            <Link
-              className="report-link"
-              to={ledgerLink({
-                from: running ? report.current.from : selected.from,
-                to: selected.to,
-              })}
-            >
-              View transactions <ArrowRight size={15} />
-            </Link>
+            <div className="grid min-h-52 place-content-center text-center">
+              <strong>
+                {ops ? "No orders opened or completed" : "No cash activity"} in
+                this period
+              </strong>
+              <p className="report-caption">
+                {ops
+                  ? "Try a different date range."
+                  : "Record payments or expenses to see trends."}
+              </p>
+            </div>
+          )}
+          {running && (
+            <p className="report-caption">
+              Starts at $0 for this date range and adds each interval’s net cash
+              flow.
+            </p>
           )}
         </>
-      ) : (
-        <div className="grid min-h-52 place-content-center text-center">
-          <strong>
-            {ops ? "No orders opened or completed" : "No cash activity"} in this
-            period
-          </strong>
-          <p className="report-caption">
-            {ops
-              ? "Try a different date range."
-              : "Record payments or expenses to see trends."}
-          </p>
-        </div>
-      )}
-      {running && (
-        <p className="report-caption">
-          Starts at $0 for this date range and adds each interval’s net cash
-          flow.
-        </p>
       )}
     </Panel>
   );

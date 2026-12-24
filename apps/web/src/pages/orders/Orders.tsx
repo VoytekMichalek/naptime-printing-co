@@ -1,5 +1,6 @@
 import { Kanban, ViewSwitch } from "./Kanban";
-import { Picker } from "../../components/ui/Picker";
+import { OrderFilters, emptyFilters, type Filters } from "./OrderFilters";
+import { CompletedBoard } from "./CompletedBoard";
 import { usePageState } from "../../components/StudioScreen";
 import { useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -10,32 +11,24 @@ import {
   PackageOpen,
   Plus,
   Printer,
-  Search,
-  SlidersHorizontal,
+  CheckCircle2,
   ShoppingBag,
-  X,
 } from "lucide-react";
-import { handover, workStage, money, type OrderSummary } from "@naptime/shared";
+import {
+  isCompleted,
+  sum,
+  workStage,
+  money,
+  offsetDate,
+  type OrderSummary,
+} from "@naptime/shared";
 import { api, today } from "../../lib/api";
 import { Button } from "../../components/ui/button";
-import {
-  Heading,
-  Input,
-  ErrorState,
-  Loading,
-} from "../../components/ui/primitives";
+import { Heading, ErrorState, Loading } from "../../components/ui/primitives";
 
 import { PrintPipeline } from "./PrintPipeline";
-import { OrderTable, OrderSortPicker, type OrderSort } from "./OrderTable";
-import {
-  listStages,
-  stageChoice,
-  boardStages,
-  dueSoon,
-  openOrder,
-  outstanding,
-  overdue,
-} from "./orderList";
+import { OrderTable, type OrderSort } from "./OrderTable";
+import { dueSoon, openOrder, outstanding, overdue } from "./orderList";
 import "./orders.css";
 
 const desktop = window.matchMedia("(min-width: 64rem)");
@@ -45,20 +38,22 @@ function watchDesktop(onChange: () => void) {
 }
 
 export function Orders({ completed = false }: { completed?: boolean }) {
-  const [expanded, setExpanded] = usePageState("expanded", false);
-  const [search, setSearch] = usePageState("search", "");
   const [params, setParams] = useSearchParams();
   const canList = useSyncExternalStore(watchDesktop, () => desktop.matches);
-  const board = !completed && (!canList || params.get("view") !== "list");
-  const [stageFilter, setStage] = usePageState(
-    "stageFilter",
-    !completed && params.get("stage") === "Enquiry" ? "Enquiry" : "",
-  );
-  const stage =
-    board && !boardStages.some((s) => s === stageFilter) ? "" : stageFilter;
-  const [payment, setPayment] = usePageState("payment", "");
-  const [due, setDue] = usePageState("due", "");
-  const [method, setMethod] = usePageState("method", "");
+  const board = !canList || params.get("view") !== "list";
+  const [filters, setFilters] = usePageState("filters", {
+    ...emptyFilters,
+    stage: !completed && params.get("stage") === "Enquiry" ? "Enquiry" : "",
+  });
+  const { search, payment, due, method, stage: stageFilter } = filters;
+  const stage = board && stageFilter === "Cancelled" ? "" : stageFilter;
+  function changeFilters(changes: Partial<Filters>) {
+    setFilters({ ...filters, stage, ...changes });
+    setPage(0);
+  }
+  function clear() {
+    changeFilters(emptyFilters);
+  }
   const [page, setPage] = usePageState("page", 0);
   const [sort, setSort] = usePageState<OrderSort>("sort", {
     key: completed ? "fulfilmentDate" : "reference",
@@ -76,88 +71,144 @@ export function Orders({ completed = false }: { completed?: boolean }) {
   if (q.isPending) return <Loading />;
   if (q.error)
     return <ErrorState error={q.error} retry={() => void q.refetch()} />;
-  const orders = q.data.filter((o) => (o.stage === handover) === completed);
+  const orders = q.data.filter((o) => isCompleted(o) === completed);
   const activeOrders = orders.filter(openOrder);
-  const visibleOrders = board ? activeOrders : orders;
-  // Both summaries and the print breakdown use the same production and due-date filters.
-  const scopedOrders = visibleOrders.filter(
-    (o) =>
-      (!stage ||
-        (stage === "active" ? openOrder(o) : workStage(o) === stage)) &&
-      (!due ||
-        (due === "week"
-          ? dueSoon(o, day)
-          : due === "late"
-            ? overdue(o, day)
-            : due === "today"
-              ? openOrder(o) && o.dueDate === day
-              : !o.dueDate)),
+  const visibleOrders =
+    board && !completed
+      ? orders.filter((o) => o.stage !== "Cancelled")
+      : orders;
+  const weekStart = offsetDate(day, -6);
+  const recent = (o: OrderSummary) =>
+    o.fulfilmentDate !== null &&
+    o.fulfilmentDate >= weekStart &&
+    o.fulfilmentDate <= day;
+  // Keep payment totals and print work scoped to the selected queue and dates.
+  const scopedOrders = visibleOrders.filter((o) =>
+    completed
+      ? (!method || o.fulfilment === method) && (!due || recent(o))
+      : (!stage ||
+          (stage === "active" ? openOrder(o) : workStage(o) === stage)) &&
+        (!due ||
+          (due === "week"
+            ? dueSoon(o, day)
+            : due === "late"
+              ? overdue(o, day)
+              : due === "today"
+                ? openOrder(o) && o.dueDate === day
+                : openOrder(o) && !o.dueDate)),
   );
-  const cards = completed
-    ? []
-    : [
-        ...(canList
-          ? [
-              {
-                label: "Order list",
-                value: orders.length,
-                icon: ShoppingBag,
-                colour: "bg-[#ede6ff] text-[#7957c3]",
-                selected: !board && !stage && !due,
-                apply: () => {
-                  clear();
-                  if (board) setParams({ view: "list" }, { replace: true });
+  const cards = [
+    ...(completed
+      ? [
+          {
+            label: "All completed",
+            value: orders.length,
+            icon: ShoppingBag,
+            colour: "bg-[#ede6ff] text-[#7957c3]",
+            selected: !due && !payment && !method && !search,
+            apply: clear,
+          },
+          {
+            label: "Last 7 days",
+            value: orders.filter(recent).length,
+            icon: CalendarClock,
+            colour: "bg-[#ffeadc] text-[#b76239]",
+            selected: due === "recent",
+            apply: () => changeFilters({ ...emptyFilters, due: "recent" }),
+          },
+          {
+            label: "Paid",
+            value: scopedOrders.filter((o) => o.paymentStatus === "Paid")
+              .length,
+            icon: CheckCircle2,
+            colour: "bg-[#e2f0ff] text-[#4378b7]",
+            selected: payment === "Paid",
+            apply: () =>
+              changeFilters({
+                search: "",
+                payment: payment === "Paid" ? "" : "Paid",
+              }),
+          },
+        ]
+      : [
+          ...(canList
+            ? [
+                {
+                  label: "Order list",
+                  value: orders.length,
+                  icon: ShoppingBag,
+                  colour: "bg-[#ede6ff] text-[#7957c3]",
+                  selected: !board && !stage && !due,
+                  apply: () => {
+                    clear();
+                    if (board) setParams({ view: "list" }, { replace: true });
+                  },
                 },
-              },
-            ]
-          : []),
-        {
-          label: "In progress",
-          value: activeOrders.length,
-          icon: Printer,
-          colour: "bg-[#e2f0ff] text-[#4378b7]",
-          selected: !due && (board ? !stage : stage === "active"),
-          apply: () => {
-            clear();
-            setStage(board ? "" : "active");
+              ]
+            : []),
+          {
+            label: "In progress",
+            value: activeOrders.length,
+            icon: Printer,
+            colour: "bg-[#e2f0ff] text-[#4378b7]",
+            selected:
+              !due &&
+              (stage === "active" ||
+                (board &&
+                  !stage &&
+                  activeOrders.length === visibleOrders.length)),
+            apply: () => {
+              changeFilters({
+                ...emptyFilters,
+                stage:
+                  board &&
+                  (stage === "active" ||
+                    activeOrders.length === visibleOrders.length)
+                    ? ""
+                    : "active",
+              });
+            },
           },
-        },
-        {
-          label: "Next 7 days",
-          value: orders.filter((o) => dueSoon(o, day)).length,
-          icon: CalendarClock,
-          colour: "bg-[#ffeadc] text-[#b76239]",
-          selected: due === "week",
-          apply: () => {
-            clear();
-            setDue("week");
+          {
+            label: "Next 7 days",
+            value: orders.filter((o) => dueSoon(o, day)).length,
+            icon: CalendarClock,
+            colour: "bg-[#ffeadc] text-[#b76239]",
+            selected: due === "week",
+            apply: () => {
+              changeFilters({ ...emptyFilters, due: "week" });
+            },
           },
-        },
-        {
+        ]),
+    completed
+      ? {
+          label: "Credit",
+          value: money(sum(scopedOrders, (o) => -o.balanceCents)),
+          icon: CircleDollarSign,
+          colour: "bg-[#dff4eb] text-[#258467]",
+          selected: payment === "Credit",
+          apply: () =>
+            changeFilters({
+              search: "",
+              payment: payment === "Credit" ? "" : "Credit",
+            }),
+        }
+      : {
           label: "Outstanding",
           value: money(
-            scopedOrders
-              .filter(outstanding)
-              .reduce((sum, o) => sum + o.balanceCents, 0),
+            sum(scopedOrders.filter(outstanding), (o) => o.balanceCents),
           ),
           icon: CircleDollarSign,
           colour: "bg-[#dff4eb] text-[#258467]",
           selected: payment === "owing",
           apply: () => {
-            setSearch("");
-            setPage(0);
-            setPayment(payment === "owing" ? "" : "owing");
+            changeFilters({
+              search: "",
+              payment: payment === "owing" ? "" : "owing",
+            });
           },
         },
-      ];
-  function clear() {
-    setStage("");
-    setPayment("");
-    setMethod("");
-    setDue("");
-    setPage(0);
-    setSearch("");
-  }
+  ];
   const query = search.trim().toLowerCase();
   const rows = scopedOrders.filter(
     (o) =>
@@ -168,7 +219,6 @@ export function Orders({ completed = false }: { completed?: boolean }) {
           o.source,
           ...o.items.map((i) => i.description),
         ].some((v) => v.toLowerCase().includes(query))) &&
-      (!method || o.fulfilment === method) &&
       (!payment ||
         (payment === "owing"
           ? outstanding(o)
@@ -177,191 +227,70 @@ export function Orders({ completed = false }: { completed?: boolean }) {
   const filtered = query || stage || payment || due || method;
   return (
     <>
-      {completed ? (
-        <Heading
-          title="Completed"
-          description="Picked up and shipped orders."
-        />
-      ) : (
-        <>
-          <Heading title="Orders">
-            {canList && <ViewSwitch board={board} />}
-            <Button asChild className="min-h-11 px-5 shadow-sm">
-              <Link to="/orders/new">
-                <Plus size={19} />
-                New order
-              </Link>
-            </Button>
-          </Heading>
-          <div
-            className="order-counts mb-4 sm:mb-6 grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-4 xl:grid-cols-5"
-            aria-label="Order totals"
+      <Heading title={completed ? "Completed" : "Orders"}>
+        {canList && <ViewSwitch board={board} />}
+        {!completed && (
+          <Button asChild className="min-h-11 px-5 shadow-sm">
+            <Link to="/orders/new">
+              <Plus size={19} />
+              New order
+            </Link>
+          </Button>
+        )}
+      </Heading>
+      <div
+        className={
+          "order-counts mb-4 sm:mb-6 grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-4 " +
+          (completed ? "" : "xl:grid-cols-5")
+        }
+        aria-label="Order totals"
+      >
+        {cards.map(({ label, value, icon: Icon, colour, selected, apply }) => (
+          <button
+            key={label}
+            aria-pressed={selected}
+            onClick={apply}
+            className={
+              "flex items-center gap-2.5 rounded-2xl border bg-white px-3 py-3.5 text-left transition sm:gap-4 sm:p-5 md:gap-2.5 md:p-3.5 2xl:gap-4 2xl:p-5 " +
+              (selected
+                ? "border-[#aa96db] ring-1 ring-[#d6c9f0]"
+                : "border-[#e6e3ee] hover:border-[#bcaadb]")
+            }
           >
-            {cards.map(
-              ({ label, value, icon: Icon, colour, selected, apply }) => (
-                <button
-                  key={label}
-                  aria-pressed={selected}
-                  onClick={apply}
-                  className={
-                    "flex items-center gap-2.5 rounded-2xl border bg-white px-3 py-3.5 text-left transition sm:gap-4 sm:p-5 md:gap-2.5 md:p-3.5 2xl:gap-4 2xl:p-5 " +
-                    (selected
-                      ? "border-[#aa96db] ring-1 ring-[#d6c9f0]"
-                      : "border-[#e6e3ee] hover:border-[#bcaadb]")
-                  }
-                >
-                  <span
-                    className={
-                      "grid size-9 shrink-0 place-items-center rounded-xl 2xl:size-12 " +
-                      colour
-                    }
-                  >
-                    <Icon strokeWidth={1.8} className="size-5 2xl:size-6" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-xs font-medium text-[#726c7e] xl:text-sm">
-                      {label}
-                    </span>
-                    <strong className="mt-0.5 block text-lg leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-2xl 2xl:text-[26px]">
-                      {value}
-                    </strong>
-                  </span>
-                </button>
-              ),
-            )}
-            <PrintPipeline
-              orders={scopedOrders}
-              filtered={Boolean(stage || due)}
-            />
-          </div>
-        </>
-      )}
-      <section className="orders overflow-hidden rounded-2xl border border-[#e5e2eb] bg-white shadow-[0_3px_12px_#39295304]">
-        <div
-          className={
-            completed
-              ? "order-filters @[580px]:grid-cols-3! @[885px]:grid-cols-[1fr_180px_180px]!"
-              : "order-filters"
-          }
-          data-expanded={expanded}
-          data-board={board}
-        >
-          <div className="flex min-w-0 gap-2">
-            <div className="relative min-w-0 flex-1">
-              <Search
-                className="absolute top-1/2 left-3.5 -translate-y-1/2 text-[#898296]"
-                size={17}
-              />
-              <Input
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(0);
-                }}
-                aria-label="Search orders"
-                placeholder="Search orders…"
-                className="pl-10! pr-8!"
-              />
-              {search && (
-                <button
-                  className="absolute inset-y-0 right-0 grid w-9 place-items-center"
-                  aria-label="Clear search"
-                  onClick={() => {
-                    setPage(0);
-                    setSearch("");
-                  }}
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </div>
-            <Button
-              className="filter-toggle relative shrink-0 px-3 text-[#6e50ad]"
-              variant="outline"
-              aria-expanded={expanded}
-              aria-label="Filters and sort"
-              onClick={() => setExpanded(!expanded)}
-            >
-              <SlidersHorizontal size={17} /> Filters
-              {(stage || payment || due || method) && (
-                <span className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-white bg-[#7856bc]" />
-              )}
-            </Button>
-          </div>
-          {completed ? (
-            <Picker
-              aria-label="Fulfilment"
-              value={method}
-              onPick={(v) => {
-                setMethod(v);
-                setPage(0);
-              }}
-              choices={[
-                ["", "All methods"],
-                ["pickup", "Picked up"],
-                ["postage", "Shipped"],
-              ]}
-            />
-          ) : (
-            <Picker
-              aria-label="Production status"
-              value={stage}
-              onPick={(v) => {
-                setStage(v);
-                setPage(0);
-              }}
-              choices={
-                board
-                  ? [["", "All active stages"], ...boardStages.map(stageChoice)]
-                  : [
-                      ["", "All stages"],
-                      ["active", "In progress"],
-                      ...listStages.map(stageChoice),
-                    ]
+            <span
+              className={
+                "grid size-9 shrink-0 place-items-center rounded-xl 2xl:size-12 " +
+                colour
               }
-            />
-          )}
-          <Picker
-            aria-label="Payment status"
-            value={payment}
-            onPick={(v) => {
-              setPayment(v);
-              setPage(0);
-            }}
-            choices={[
-              ["", "All payments"],
-              ["owing", "Outstanding"],
-              "Unpaid",
-              "Part paid",
-              "Paid",
-              "Credit",
-            ]}
+            >
+              <Icon strokeWidth={1.8} className="size-5 2xl:size-6" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-xs font-medium text-[#726c7e] xl:text-sm">
+                {label}
+              </span>
+              <strong className="mt-0.5 block text-lg leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-2xl 2xl:text-[26px]">
+                {value}
+              </strong>
+            </span>
+          </button>
+        ))}
+        {!completed && (
+          <PrintPipeline
+            orders={scopedOrders}
+            filtered={Boolean(stage || due)}
           />
-          {!completed && (
-            <Picker
-              aria-label="Due date filter"
-              value={due}
-              onPick={(v) => {
-                setDue(v);
-                setPage(0);
-              }}
-              choices={[
-                ["", "All due dates"],
-                ["late", "Overdue"],
-                ["today", "Due today"],
-                ["week", "Next 7 days"],
-                ["none", "No due date"],
-              ]}
-            />
-          )}
-          {!board && (
-            <OrderSortPicker
-              completed={completed}
-              sort={sort}
-              onSort={changeSort}
-            />
-          )}
-        </div>
+        )}
+      </div>
+      <section className="orders overflow-hidden rounded-2xl border border-[#e5e2eb] bg-white shadow-[0_3px_12px_#39295304]">
+        <OrderFilters
+          completed={completed}
+          board={board}
+          filters={{ ...filters, stage }}
+          onChange={changeFilters}
+          sort={sort}
+          onSort={changeSort}
+        />
         {filtered && (
           <div className="flex items-center justify-between px-5 pb-4 text-sm text-[#716a7e]">
             <span>
@@ -373,13 +302,19 @@ export function Orders({ completed = false }: { completed?: boolean }) {
           </div>
         )}
         {board ? (
-          orders.length > 0 && (
-            <Kanban
-              rows={rows}
-              day={day}
-              filter={stage}
-              filtered={Boolean(filtered)}
-            />
+          completed ? (
+            rows.length > 0 && (
+              <CompletedBoard rows={rows} day={day} method={method} />
+            )
+          ) : (
+            orders.length > 0 && (
+              <Kanban
+                rows={rows}
+                day={day}
+                filter={stage}
+                filtered={Boolean(filtered)}
+              />
+            )
           )
         ) : (
           <OrderTable
@@ -392,7 +327,7 @@ export function Orders({ completed = false }: { completed?: boolean }) {
             setPage={setPage}
           />
         )}
-        {!rows.length && (!board || !orders.length) && (
+        {!rows.length && (!board || completed || !orders.length) && (
           <div className="flex flex-col items-center gap-3 border-t border-[#eeebf2] px-6 py-16 text-center">
             <span className="grid size-16 place-items-center rounded-full bg-[#f2edfd] text-[#8067bf]">
               <PackageOpen size={30} strokeWidth={1.6} />
@@ -411,7 +346,7 @@ export function Orders({ completed = false }: { completed?: boolean }) {
               <>
                 <h2 className="display text-2xl">No completed orders yet</h2>
                 <p className="text-sm text-[#726b80]">
-                  Orders appear here when you mark them picked up or shipped.
+                  Orders appear here after pickup or shipping and full payment.
                 </p>
               </>
             ) : q.data.length ? (

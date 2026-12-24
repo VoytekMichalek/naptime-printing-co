@@ -1,0 +1,118 @@
+.order-filters {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.order-shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.order-shortcuts button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  border: 1px solid #e3ddef;
+  border-radius: 12px;
+  color: #665186;
+  font-size: 14px;
+  line-height: 1.25;
+  font-weight: 600;
+}
+.order-shortcuts button:hover,
+.order-shortcuts button[aria-expanded="true"] {
+  border-color: #bcaadb;
+  background: #f5f1fe;
+}
+.order-shortcuts .queue-filter,
+.order-shortcuts .filter-toggle {
+  padding: 6px 14px;
+}
+.order-shortcuts .queue-filter {
+  --accent: #3267a4;
+  --tint: #eef6ff;
+  color: var(--accent);
+  border-radius: 24px;
+}
+.order-shortcuts .queue-filter:nth-child(2) {
+  --accent: #126d6f;
+  --tint: #e6f8f8;
+}
+.queue-filter::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.order-shortcuts .queue-filter:is(:hover, [aria-pressed="true"]) {
+  background: var(--tint);
+  border-color: var(--accent);
+}
+.order-shortcuts .queue-filter[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+.search-toggle {
+  margin-left: auto;
+}
+.order-options:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 10px;
+}
+.order-options .control.picker span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .order-filters > [id]:not([hidden]) {
+    animation: reveal-orders 150ms ease-out;
+  }
+  .order-shortcuts button {
+    transition:
+      background-color 150ms,
+      border-color 150ms,
+      color 150ms;
+  }
+}
+@keyframes reveal-orders {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@container (width < 500px) {
+  .order-filters {
+    padding: 12px 10px;
+    gap: 8px;
+  }
+  .order-shortcuts,
+  .order-shortcuts button {
+    gap: 6px;
+  }
+  .order-shortcuts .queue-filter {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .order-shortcuts .filter-toggle {
+    padding-inline: 0;
+  }
+  .filter-toggle > span:first-of-type {
+    display: none;
+  }
+}
+@container (width < 345px) {
+  .order-shortcuts .queue-filter {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .queue-filter::before {
+    display: none;
+  }
+}

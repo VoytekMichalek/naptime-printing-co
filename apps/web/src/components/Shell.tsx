@@ -152,7 +152,7 @@ export function Shell({ user }: { user: Person }) {
           {nav("completed", "Completed", PackageCheck)}
           {nav("customers", "Customers", Users)}
           {nav("products", "Products", Package)}
-          {nav("finances", "Finances", Wallet)}
+          {nav("transactions", "Transactions", Wallet)}
           {nav("reports", "Reports", ChartNoAxesCombined)}
 
           <h2 className="mt-8 mb-2 px-3.5 text-[11px] font-bold uppercase tracking-[.13em] text-[#898291]">

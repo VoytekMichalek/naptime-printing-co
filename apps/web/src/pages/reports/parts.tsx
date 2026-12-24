@@ -1,14 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowDownRight,
-  ArrowUpRight,
-  ChevronRight,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChevronRight } from "lucide-react";
 import {
   money,
   statusLabel,
+  handover,
   type Period,
   type ReportOrder,
   type ReportSupply,
@@ -18,49 +14,42 @@ import { dateLabel } from "../../lib/dates";
 
 export const dateSpan = (p: Period) =>
   dateLabel(p.from) + (p.from === p.to ? "" : " – " + dateLabel(p.to));
-export const ledgerLink = (p: Period) =>
-  "/finances?from=" + p.from + "&to=" + p.to;
-export const none = (
-  <p className="my-5 text-sm text-[#70647f]">
-    No matching records in this period.
-  </p>
-);
+export const ledgerLink = (p: Period, mode?: "receipts" | "expenses") =>
+  "/transactions?from=" +
+  p.from +
+  "&to=" +
+  p.to +
+  (mode ? "&view=" + mode : "");
+
 export function Stat({
   title,
   value,
   prior,
   format = String,
-  icon: Icon,
-  tone,
   reverse = false,
   unit = "",
+  action,
 }: {
   title: string;
   value: number | null;
   prior: number | null;
   format?: (n: number) => string;
-  icon: LucideIcon;
-  tone: string;
   reverse?: boolean;
   unit?: string;
+  action: string | Detail;
 }) {
   const change =
     value === null || prior === null
       ? null
       : Math.round((value - prior) * 10) / 10;
   const Arrow = change && change > 0 ? ArrowUpRight : ArrowDownRight;
-  return (
-    <div className="stat">
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[#675d79]">
-        <span className={"grid size-8 place-items-center rounded-xl " + tone}>
-          <Icon size={17} />
-        </span>
-        {title}
-      </span>
-      <strong className={value !== null && value < 0 ? "text-[#ac3650]" : ""}>
+  const contents = (
+    <span className="metric">
+      <span className="metric-label">{title}</span>
+      <strong className={value !== null && value < 0 ? "negative" : ""}>
         {value === null ? "—" : format(value)}
       </strong>
-      <span className="flex items-center gap-1 text-[13px] font-medium text-[#776b85]">
+      <span className="metric-comparison">
         {change === null ? (
           value === null ? (
             "No data"
@@ -70,19 +59,26 @@ export function Stat({
         ) : change === 0 ? (
           "No change"
         ) : (
-          <span
-            className={
-              "inline-flex items-center gap-0.5 " +
-              (change > 0 !== reverse ? "text-[#197457]" : "text-[#aa425c]")
-            }
-          >
-            <Arrow size={16} className="shrink-0" />
+          <span className={change > 0 !== reverse ? "positive" : "negative"}>
+            <Arrow size={15} className="shrink-0" />
             {change > 0 ? "+" : "−"}
-            {unit ? Math.abs(change) + unit : format(Math.abs(change))}
+            {unit
+              ? Math.abs(change) + (Math.abs(change) === 1 ? " pt" : unit)
+              : format(Math.abs(change))}
           </span>
         )}
       </span>
-    </div>
+    </span>
+  );
+  return typeof action === "string" ? (
+    <Link className="report-drill stat" to={action}>
+      {contents}
+      <ChevronRight size={16} />
+    </Link>
+  ) : (
+    <Drill className="stat" detail={action}>
+      {contents}
+    </Drill>
   );
 }
 
@@ -147,7 +143,13 @@ export const orderRow = (o: ReportOrder) => ({
     o.reference +
     " · " +
     statusLabel(o) +
-    (o.dueDate ? " · Due " + dateLabel(o.dueDate) : ""),
+    (o.stage === handover
+      ? o.fulfilmentDate
+        ? " · " + dateLabel(o.fulfilmentDate)
+        : ""
+      : o.dueDate
+        ? " · Due " + dateLabel(o.dueDate)
+        : ""),
   value: money(o.totalCents),
   to: "/orders/" + o.id,
 });
@@ -157,7 +159,7 @@ export const supplyRow = (s: ReportSupply) => ({
   value: money(s.totalCents),
   to: s.postageOrderId
     ? "/orders/" + s.postageOrderId
-    : "/finances?supply=" + s.id,
+    : "/transactions?supply=" + s.id,
 });
 
 export function Ranking({
@@ -166,10 +168,12 @@ export function Ranking({
   list,
   footer,
   total,
+  controls,
 }: {
   title: string;
   caption: string;
   footer?: ReactNode;
+  controls?: ReactNode;
   total?: number;
   list: {
     label: string;
@@ -180,17 +184,24 @@ export function Ranking({
   }[];
 }) {
   const [expanded, setExpanded] = useState(false);
-  const rows = [...list].sort((a, b) => b.metric - a.metric);
+  const rows = [...list].sort(
+    (a, b) => b.metric - a.metric || a.label.localeCompare(b.label),
+  );
   const max = total ?? rows[0]?.metric ?? 0;
   return (
     <Panel className="rankings">
-      <h2>{title}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2>{title}</h2>
+        {controls}
+      </div>
       <p className="report-caption">{caption}</p>
-      {!rows.length && none}
+      {!rows.length && (
+        <p className="queue-empty">No matching records in this period.</p>
+      )}
       {rows
         .slice(0, expanded ? undefined : 5)
         .map(({ label, value, hint, detail, metric }, i) => (
-          <Drill key={i} detail={detail}>
+          <Drill key={label + i} detail={detail}>
             <span className="grid min-w-0 flex-1 gap-2">
               <span className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1">
                 <span>
@@ -201,9 +212,9 @@ export function Ranking({
                 </span>
                 <strong>{value}</strong>
               </span>
-              <span className="h-2 rounded-full bg-[#f2edf9]">
+              <span className="h-1.5 rounded-full bg-[#f2edf9]">
                 <span
-                  className="block h-full rounded-full bg-[#9878d3]"
+                  className="block h-full rounded-full bg-[#9574d0]"
                   style={{ width: (max ? (100 * metric) / max : 0) + "%" }}
                 />
               </span>
@@ -211,7 +222,11 @@ export function Ranking({
           </Drill>
         ))}
       {rows.length > 5 && (
-        <button className="report-link" onClick={() => setExpanded(!expanded)}>
+        <button
+          aria-expanded={expanded}
+          className="report-link"
+          onClick={() => setExpanded(!expanded)}
+        >
           {expanded ? "Show less" : "Show all " + rows.length}
         </button>
       )}

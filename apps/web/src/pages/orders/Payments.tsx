@@ -1,4 +1,4 @@
-import { dateLabel, paymentNote } from "../../lib/dates";
+import { dateLabel, paymentNote, entryLabel } from "../../lib/dates";
 import { Wallet } from "lucide-react";
 import { SectionTitle } from "../../components/ui/primitives";
 import { Calendar } from "../../components/ui/Calendar";
@@ -40,8 +40,7 @@ export function Payments({ order: o }: { order: Order }) {
         reversesId: reversing?.id,
         amountCents: Math.abs(reversing!.amountCents),
         date: today(),
-        note:
-          "Correction: reversal of entry dated " + dateLabel(reversing!.date),
+        note: "Reverses entry from " + dateLabel(reversing!.date),
         version: o.version,
       }),
     () => {
@@ -95,7 +94,7 @@ export function Payments({ order: o }: { order: Order }) {
             {o.payments.map((p) => (
               <tr key={p.id}>
                 <td className="whitespace-nowrap">{dateLabel(p.date)}</td>
-                <td>{p.kind}</td>
+                <td>{entryLabel(p)}</td>
                 <td>{money(p.amountCents)}</td>
                 <td>{paymentNote(p.note)}</td>
                 <td>

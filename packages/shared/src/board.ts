@@ -1,5 +1,13 @@
 import { awaitingVinyl, handover, readyForHandover, vinyl } from "./schemas.js";
 
+type Balance = { stage: string; balanceCents: number };
+
+// Handover is a production milestone. Settlement can change with any ledger or price edit.
+export const isCompleted = (order: Balance) =>
+  order.stage === handover && order.balanceCents <= 0;
+export const awaitingPayment = (order: Balance) =>
+  order.stage === handover && order.balanceCents > 0;
+
 type Job = { stage: string; fulfilment?: string } & (
   | { needsVinyl: boolean }
   | { items: readonly { requiresVinyl: boolean }[] }
@@ -18,10 +26,13 @@ export function workStage(order: Job) {
 
 // Keep the board API value stable for clients already open during a release.
 export function stageLabel(stage: string) {
+  if (stage === "Approved") return "Awaiting Printing";
+  if (stage === awaitingVinyl) return "Awaiting Vinyl";
   return stage === readyForHandover ? "Ready" : stage;
 }
 
-export function statusLabel(order: Job) {
+export function statusLabel(order: Job & Balance) {
+  if (awaitingPayment(order)) return "Awaiting payment";
   return stageLabel(workStage(order));
 }
 
@@ -51,7 +62,7 @@ export function boardMoveBlock(
     if (order.items.length > 1)
       return "Open the order and mark each item printed separately.";
     if (stage === readyForHandover && order.needsVinyl && !order.vinylCut)
-      return "Finish printing and vinyl cutting first. If only printing is done, move to Awaiting vinyl cutting.";
+      return "Finish printing and vinyl cutting first. If only printing is done, move to Awaiting Vinyl.";
     if (stage === awaitingVinyl && order.vinylCut)
       return "Vinyl is already cut. Move to Ready once printed.";
     return;

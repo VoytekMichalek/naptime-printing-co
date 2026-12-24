@@ -37,7 +37,7 @@ test("an enquiry, approved design and printed photos stay with one customer and 
     .getByRole("main")
     .getByRole("link", { name: "Orders", exact: true })
     .click();
-  await expect(page.getByLabel("Search orders")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show search" })).toBeVisible();
   await choose(page, "Production status", "Enquiry");
   await expect(page.getByText("1 matching order")).toBeVisible();
   await page.getByText("Enquiry Fixture").click();

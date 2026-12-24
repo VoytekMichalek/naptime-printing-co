@@ -60,7 +60,7 @@ function Step({
 }
 
 export function OrderOverview({ order: o }: { order: Order }) {
-  const complete = o.stage === handover;
+  const handedOver = o.stage === handover;
   const { milestones, index, state } = progressState(o);
   const cutting = milestones.includes(vinyl);
   const ready = milestones.length - 2;
@@ -145,7 +145,7 @@ export function OrderOverview({ order: o }: { order: Order }) {
             </p>
           ) : (
             <div className="space-y-4">
-              {!complete && <PrintStep order={o} />}
+              {!handedOver && <PrintStep order={o} />}
               {o.items.some(
                 (item) => item.printedQuantity || item.partialPercent,
               ) && <OrderPhotos category="finished" order={o} />}
@@ -170,7 +170,7 @@ export function OrderOverview({ order: o }: { order: Order }) {
             {o.address && o.fulfilment === "postage" && (
               <p className="whitespace-pre-wrap">{o.address}</p>
             )}
-            {complete && (
+            {handedOver && (
               <p className="flex items-center gap-2 text-[#746a81]">
                 <PackageCheck size={18} className="shrink-0" />
                 {o.fulfilment === "postage" ? "Shipped" : "Picked up"}
@@ -198,7 +198,13 @@ export function OrderOverview({ order: o }: { order: Order }) {
         </Step>
       </Panel>
       <aside className="grid min-w-0 gap-4 xl:gap-5">
-        <OverviewPayments order={o} />
+        <div
+          id="order-payments"
+          tabIndex={-1}
+          className="scroll-mt-40 outline-none"
+        >
+          <OverviewPayments order={o} />
+        </div>
         <div id="order-notes" tabIndex={-1} className="min-w-0 outline-none">
           <OrderNotes order={o} />
         </div>

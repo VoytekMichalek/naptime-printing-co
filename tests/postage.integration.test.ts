@@ -73,7 +73,7 @@ it("reconciles a single correctable cost by payment date without changing custom
       received: 0,
       spent,
       profit: 0 - spent,
-      committed: 0,
+      purchases: [],
     });
     const data = (await c.get("/admin/reports")).body;
     expect(buildReport(data, period).current).toMatchObject({
